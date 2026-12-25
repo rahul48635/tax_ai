@@ -5,11 +5,18 @@ import { useEffect, useState } from "react";
 import { LockedReturn } from "./LockedReturn";
 import { send } from "./send";
 
-const SHORTEST = 10;
+type Mode = "signin" | "new" | "forgot";
+const WORDS: Record<Mode, { title: string; button: string; intro?: string }> = {
+  signin: { title: "Sign in", button: "Sign in" },
+  new: { title: "Create your account", button: "Email me a link", intro: "We'll email you a link to choose your password. That way, nobody can open an account with your address." },
+  forgot: { title: "Forgot your password?", button: "Email me a link", intro: "We'll email you a link to choose a new one." },
+};
 
-export function AuthForm({ google, startNew, failed }: { google: boolean; startNew: boolean; failed: boolean }) {
+interface Props { google: boolean; startNew: boolean; failed: boolean; passwordSaved: boolean; mailEnabled: boolean }
+export function AuthForm({ google, startNew, failed, passwordSaved, mailEnabled }: Props) {
   const router = useRouter();
-  const [isNew, setIsNew] = useState(startNew);
+  const [mode, setMode] = useState<Mode>(startNew ? "new" : "signin");
+  const [sentTo, setSentTo] = useState("");
   const [email, setEmail] = useState("");
   const [typed, setTyped] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -30,33 +37,61 @@ export function AuthForm({ google, startNew, failed }: { google: boolean; startN
     const { email, password } = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
     setBusy(true);
     setError("");
-    const problem = isNew ? await send("/api/register", "POST", { email, password }) : null;
-    const result = problem ? null : await signIn("credentials", { email, password, redirect: false });
+    if (mode !== "signin") {
+      const problem = await send("/api/password", "POST", { email });
+      if (problem) setError(problem);
+      else setSentTo(email);
+      return setBusy(false);
+    }
+    const result = await signIn("credentials", { email, password, redirect: false });
     // Always go to a fixed page, never to an address taken from the link.
     if (result?.ok) {
       setOpen(true);
       router.push("/filing");
       return router.refresh();
     }
-    setError(problem ?? "That email and password don't match. After ten tries, wait 15 minutes.");
+    setError("That email and password don't match. After ten tries, wait 15 minutes.");
     setRefused(refused + 1);
     setBusy(false);
   }
 
+  function show(next: Mode) {
+    setMode(next);
+    setError("");
+    setTyped(0);
+  }
+
+  if (sentTo)
+    return (
+      <div className="mx-auto max-w-md" role="status">
+        <h1>Check your email</h1>
+        <p className="mt-4">We sent a link to <strong className="font-semibold wrap-anywhere">{sentTo}</strong>. Open it within an hour to choose your password.</p>
+        <p className="mt-3 text-dim">{mailEnabled ? "It can take a minute. If it isn't there, look in your spam folder." : "Email isn't set up on this computer, so the link is in the terminal that runs TaxAI."}</p>
+        <button className="link mt-7" onClick={() => setSentTo("")}>Use another address, or send it again</button>
+      </div>
+    );
+
+  const words = WORDS[mode];
   return (
     <div className="grid items-center gap-x-20 gap-y-6 lg:grid-cols-[1fr_1.15fr]">
       <div className="mx-auto w-full max-w-md">
-        <h1>{isNew ? "Create your account" : "Sign in"}</h1>
+        <h1>{words.title}</h1>
+        {words.intro && <p className="mt-3 text-dim">{words.intro}</p>}
+        {passwordSaved && mode === "signin" && <p role="status" className="notice mt-6">Your password is saved. Sign in with it.</p>}
         <form onSubmit={submit} className="mt-7 space-y-5">
           <label className="block"><span className="font-medium">Email</span>
             <input className="field mt-1.5" name="email" type="email" autoComplete="email" onChange={(e) => setEmail(e.target.value)} required />
           </label>
-          <label className="block"><span className="font-medium">Password</span>
-            <input className="field mt-1.5" name="password" type="password" minLength={isNew ? SHORTEST : undefined} autoComplete={isNew ? "new-password" : "current-password"} onChange={(e) => setTyped(e.target.value.length)} required />
-            {isNew && <span className="mt-1.5 block text-dim">{typed === 0 ? `At least ${SHORTEST} characters` : typed < SHORTEST ? `${SHORTEST - typed} more to go` : "That's long enough"}</span>}
-          </label>
+          {mode === "signin" && (
+            <div>
+              <label className="block"><span className="font-medium">Password</span>
+                <input className="field mt-1.5" name="password" type="password" autoComplete="current-password" onChange={(e) => setTyped(e.target.value.length)} required />
+              </label>
+              <button type="button" className="link mt-2" onClick={() => show("forgot")}>Forgot your password?</button>
+            </div>
+          )}
           {error && <p role="alert" className="notice notice-bad">{error}</p>}
-          <button className="btn w-full" disabled={busy}>{busy ? "One moment…" : isNew ? "Create account" : "Sign in"}</button>
+          <button className="btn w-full" disabled={busy}>{busy ? "One moment…" : words.button}</button>
         </form>
         {google && (
           <>
@@ -65,8 +100,8 @@ export function AuthForm({ google, startNew, failed }: { google: boolean; startN
             <p className="mt-2 text-center text-dim">Google will ask which account to use.</p>
           </>
         )}
-        <button className="link mt-7" onClick={() => { setIsNew(!isNew); setError(""); }}>
-          {isNew ? "I already have an account" : "Create an account"}
+        <button className="link mt-7" onClick={() => show(mode === "signin" ? "new" : "signin")}>
+          {mode === "signin" ? "Create an account" : mode === "new" ? "I already have an account" : "Back to sign in"}
         </button>
       </div>
       <div className="order-first lg:order-last"><LockedReturn email={email} typed={typed} open={open} refused={refused} /></div>

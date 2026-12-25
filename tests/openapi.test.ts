@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { AskInput, RegisterInput } from "@/lib/inputs";
+import { AskInput, DeleteAccountInput, PasswordInput, PasswordLinkInput } from "@/lib/inputs";
 import { Answers } from "@/lib/agent/graph";
 import { openApi } from "@/lib/openapi";
 import { ProfileInput } from "@/lib/profile";
@@ -23,7 +23,9 @@ it("describes every route, and nothing that doesn't exist", () => {
 it("gives examples that the routes accept", () => {
   const example = (body: { content: { "application/json": { example?: unknown } } }) => body.content["application/json"].example;
   const { paths } = openApi;
-  expect(RegisterInput.safeParse(example(paths["/api/register"].post.requestBody)).success).toBe(true);
+  expect(PasswordLinkInput.safeParse(example(paths["/api/password"].post.requestBody)).success).toBe(true);
+  expect(PasswordInput.safeParse(example(paths["/api/password"].put.requestBody)).success).toBe(true);
+  expect(DeleteAccountInput.safeParse(example(paths["/api/account"].delete.requestBody)).success).toBe(true);
   expect(ProfileInput.safeParse(example(paths["/api/profile"].put.requestBody)).success).toBe(true);
   expect(AskInput.safeParse(example(paths["/api/ask"].post.requestBody)).success).toBe(true);
   for (const { value } of Object.values(paths["/api/filing/answer"].post.requestBody.content["application/json"].examples))

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Answers } from "./agent/graph";
-import { AskInput, RegisterInput } from "./inputs";
+import { AskInput, DeleteAccountInput, PasswordInput, PasswordLinkInput } from "./inputs";
 import { ProfileInput } from "./profile";
 import { DOCUMENT_KINDS } from "./tax/fields";
 
@@ -39,6 +39,7 @@ const AMOUNTS = {
   professionalTax: 2400, homeLoanInterest: 0, sec80C: 150000, sec80CCD1B: 0, sec80D: 18000, sec80CCD2: 60000,
   tds: 86200, selfPaidTax: 0,
 };
+const TOKEN = "the-part-after-the-#-in-the-link";
 const ID = "the-id-of-your-return";
 
 export const openApi = {
@@ -57,18 +58,46 @@ export const openApi = {
     { name: "Questions", description: "Tax rules, explained from a set of notes" },
   ],
   paths: {
-    "/api/register": {
+    "/api/password": {
       post: {
         tags: ["Account"],
-        operationId: "register",
-        summary: "Create an account",
-        description: "For an email and a password. Google accounts are created when you first sign in with Google.",
+        operationId: "sendPasswordLink",
+        summary: "Email a link to choose a password",
+        description: "For a new account and for a forgotten password. The answer is the same whether or not the address has an account. Google accounts are created when you first sign in with Google.",
         security: [],
-        requestBody: body(RegisterInput, { email: "asha@example.com", password: "a long password" }),
+        requestBody: body(PasswordLinkInput, { email: "asha@example.com" }),
         responses: answers(DONE, {
-          400: ["The email or password can't be used", "Use at least 10 characters for your password."],
-          409: ["The email is taken", "This email already has an account. Sign in instead."],
-          429: ["Too many sign-ups in the last minute", "Too many sign-ups right now. Wait a minute."],
+          400: ["The email can't be used", "Enter a valid email address."],
+          429: ["More than 3 links to this address in 15 minutes, or too many for everyone", "We've already sent a few links to this address. Check your spam folder, or wait 15 minutes."],
+          503: ["Email isn't set up on the server", "This site can't send email yet, so it can't send you a link."],
+        }),
+      },
+      put: {
+        tags: ["Account"],
+        operationId: "setPassword",
+        summary: "Choose the password",
+        description: "Creates the account, or replaces its password and signs it out everywhere. A link works once, for one hour.",
+        security: [],
+        requestBody: body(PasswordInput, { token: TOKEN, password: "a long password" }),
+        responses: answers(DONE, {
+          400: ["The password can't be used", "Use at least 10 characters for your password."],
+          410: ["The link no longer works", "This link has expired or was already used. Ask for a new one."],
+        }),
+      },
+    },
+    "/api/account": {
+      delete: {
+        tags: ["Account"],
+        operationId: "deleteAccount",
+        summary: "Delete your account",
+        description: "Deletes the account, your details, documents and returns, and the agent's saved progress. This can't be undone. Confirm with your password, or with your email address if the account only uses Google.",
+        requestBody: body(DeleteAccountInput, { confirm: "a long password" }),
+        responses: answers(DONE, {
+          ...SIGNED_OUT,
+          400: ["There is no confirmation", "Type your password, or your email address if you sign in with Google."],
+          403: ["The confirmation is wrong", "That password isn't right."],
+          409: ["The return is being worked on", "Your return is being worked on. Wait for this step to finish, then try again."],
+          429: ["More than 10 tries in 15 minutes", "Too many tries. Wait 15 minutes."],
         }),
       },
     },

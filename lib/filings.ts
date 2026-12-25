@@ -42,13 +42,16 @@ const deps: AgentDeps = {
   now: filingDate,
 };
 
+let agentPool: Pool | undefined; // reaches the agent's saved progress, which Prisma doesn't manage
 let agent: Promise<ReturnType<typeof buildGraph>> | undefined;
 function getAgent() {
   agent ??= (async () => {
-    const pool = new Pool({ connectionString: databaseUrl() });
-    // Neon closes idle connections. The next query opens a new one, so that is no reason to crash.
-    pool.on("error", () => {});
-    const saver = new PostgresSaver(pool, undefined, { schema: "taxai_agent" });
+    if (!agentPool) {
+      agentPool = new Pool({ connectionString: databaseUrl() });
+      // Neon closes idle connections. The next query opens a new one, so that is no reason to crash.
+      agentPool.on("error", () => {});
+    }
+    const saver = new PostgresSaver(agentPool, undefined, { schema: "taxai_agent" });
     await saver.setup();
     return buildGraph(deps, saver);
   })().catch((error) => {
@@ -178,4 +181,33 @@ export async function discardFiling(userId: string) {
   await db().orm.public.Filing.where({ userId })
     .where((f) => f.status.notIn(["discarded", "working", "reading"]))
     .updateAndCount({ status: "discarded" });
+}
+
+/** Deletes a person and everything saved about them, including the agent's progress. All of it goes, or none. */
+export async function deleteAccount(userId: string) {
+  await getAgent(); // creates the agent's tables if nobody has filed yet
+  const client = await agentPool!.connect();
+  try {
+    await client.query("BEGIN");
+    // Locked, so that no return can start or move on until this is finished.
+    await client.query('SELECT 1 FROM public."User" WHERE id = $1 FOR UPDATE', [userId]);
+    const { rows } = await client.query<{ id: string; status: string; updatedAt: Date }>(
+      'SELECT id, status, "updatedAt" FROM public."Filing" WHERE "userId" = $1 FOR UPDATE',
+      [userId],
+    );
+    // The agent would go on saving its progress after the account is gone.
+    if (rows.some((f) => ["reading", "working"].includes(f.status) && Date.now() - f.updatedAt.getTime() < STUCK_AFTER_MS))
+      throw new UserError("Your return is being worked on. Wait for this step to finish, then try again.", 409);
+    const ids = rows.map((f) => f.id);
+    for (const table of ["checkpoints", "checkpoint_blobs", "checkpoint_writes"])
+      await client.query(`DELETE FROM taxai_agent.${table} WHERE thread_id = ANY($1)`, [ids]);
+    await client.query('DELETE FROM public."PracticeSubmission" WHERE "filingId" = ANY($1)', [ids]);
+    await client.query('DELETE FROM public."User" WHERE id = $1', [userId]); // the other tables follow
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }
