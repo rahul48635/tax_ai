@@ -17,6 +17,8 @@ services:
     build:
       context: .
       target: app
+      args:
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-} # from .env, and built into the pages
     command: node --env-file=.env server.js
     environment: *connections
     ports:

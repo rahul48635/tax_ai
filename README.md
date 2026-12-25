@@ -138,6 +138,7 @@ flowchart LR
 | API docs, written from the routes' own checks | `lib/openapi.ts` |
 | Limits on sign-ins, sign-ups and questions, in Redis when it's set up | `lib/ratelimit.ts`, `lib/redis.ts` |
 | Docker setup, with Postgres and Redis | `compose.yaml`, `Dockerfile` |
+| Error reports, without personal data | `lib/reports.ts` |
 | Tables, with Prisma 8 | `src/prisma/contract.prisma`, `lib/db.ts` |
 
 The tables:
@@ -240,6 +241,11 @@ client in Google Cloud.
 **Redis.** This is optional. Set `REDIS_URL` to keep one count of sign-ins, sign-ups and questions for every server, for
 example with a database from Upstash and its `rediss://` address. Docker Compose brings its own. If it isn't set, or can't
 be reached, each server counts by itself. The keys are hashed, so no email address is stored there.
+
+**Sentry.** This is optional. Set `NEXT_PUBLIC_SENTRY_DSN` to get a report when something breaks. A report holds the type
+of the error, where it happened in the code, and the page or route. Documents, figures, names, request bodies, cookies and
+the wording of most errors are left out, because this is tax data (`lib/reports.ts`). There are no click trails or screen
+recordings.
 
 ### See the API
 

@@ -7,6 +7,7 @@ RUN npm ci
 COPY . .
 
 FROM source AS build
+ARG NEXT_PUBLIC_SENTRY_DSN
 RUN BUILD_STANDALONE=true npm run build
 
 # Only what the running app needs.
