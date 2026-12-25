@@ -13,7 +13,7 @@ export interface ReturnForm {
 
 /** Lays the approved figures out in the order the return asks for them. */
 export function fillForm(taxpayer: ReturnForm["taxpayer"], c: Computation, belated: boolean, income: { label: string; amount: number }[], paid: { label: string; amount: number }[]): ReturnForm {
-  const minus = (l: { label: string; amount: number }) => ({ ...l, amount: -l.amount });
+  const minus = (l: { label: string; amount: number }) => ({ ...l, amount: 0 - l.amount }); // 0 stays 0, not -0
   return {
     form: "ITR-1",
     assessmentYear: RULES.assessmentYear,

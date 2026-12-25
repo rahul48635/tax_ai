@@ -10,9 +10,9 @@ export default async function ProfilePage() {
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-2xl px-5 pt-6 pb-20">
+      <main className="mx-auto max-w-7xl px-5 pt-10 pb-24 sm:px-8 lg:pt-14">
         <h1>Your details</h1>
-        <p className="mt-3 max-w-[60ch]">These go on your return. Your PAN, date of birth, address and bank account are encrypted, and never sent to the language model.</p>
+        <p className="mt-3 max-w-[60ch] text-xl text-dim">These go on your return. What you type here is never sent to the language model.</p>
         <ProfileForm profile={profile} locked={filing?.status === "submitted"} inProgress={Boolean(filing)} />
       </main>
     </>

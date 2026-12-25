@@ -56,7 +56,7 @@ export function redact(text: string, names: string[] = []): string {
     .replace(/\b[A-Z]{5}[ -]?\d{4}[ -]?[A-Z]\b/gi, "[PAN]")
     .replace(/\b\d{4}[ -]\d{4}[ -]\d{4}\b/g, "[ID]")
     .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[EMAIL]")
-    .replace(/(?:\+91[ -]?)?\b[6-9]\d{9}\b/g, "[PHONE]")
+    .replace(/(?:\+91[ -]?)?\b[6-9]\d{4}[ -]?\d{5}\b/g, "[PHONE]")
     .replace(/\b\d{9,18}\b/g, "[ID]");
   for (const name of names.filter((n) => n.trim().length > 2)) {
     const pattern = name.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));

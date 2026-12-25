@@ -9,7 +9,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-md px-5 py-10">
+      <main className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:py-16">
         <AuthForm google={googleEnabled()} startNew={params.new === "1"} failed={Boolean(params.error)} />
       </main>
     </>

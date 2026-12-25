@@ -14,8 +14,11 @@ if (!((major === 22 && minor >= 18) || (major === 24 && minor >= 11) || major >=
 // npm writes its own copy of the lock file at the end, so the two only match after a complete install.
 function installed() {
   try {
-    const prisma = (file) => JSON.parse(readFileSync(file, "utf8")).packages["node_modules/prisma"].version;
-    return prisma("node_modules/.package-lock.json") === prisma("package-lock.json");
+    const packages = (file) => JSON.parse(readFileSync(file, "utf8")).packages;
+    const wanted = packages("package-lock.json"), found = packages("node_modules/.package-lock.json");
+    return Object.keys({ ...wanted[""].dependencies, ...wanted[""].devDependencies }).every(
+      (name) => wanted[`node_modules/${name}`].version === found[`node_modules/${name}`]?.version,
+    );
   } catch {
     return false;
   }
