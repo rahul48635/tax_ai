@@ -1,9 +1,9 @@
 #!/usr/bin/env -S node
-import type { Contract as End } from '../../snapshots/7c7f956196bc7a6a5ace78efb543fcdfb2ca1681b4aedab8a9f2beeed25cb729/contract';
-import endContract from '../../snapshots/7c7f956196bc7a6a5ace78efb543fcdfb2ca1681b4aedab8a9f2beeed25cb729/contract.json' with { type: 'json' };
+import type { Contract as End } from '../../snapshots/d03d288ccee4256742b6826498934c5cf71b292b6a644a1fb192c2ba9ceffe59/contract';
+import endContract from '../../snapshots/d03d288ccee4256742b6826498934c5cf71b292b6a644a1fb192c2ba9ceffe59/contract.json' with { type: 'json' };
 import type { Contract as Start } from '../../snapshots/da91794e5d46011d3d8e9b8471d364b811b52e68142f4a71f3e8223758b1b495/contract';
 import startContract from '../../snapshots/da91794e5d46011d3d8e9b8471d364b811b52e68142f4a71f3e8223758b1b495/contract.json' with { type: 'json' };
-import { Migration, MigrationCLI, sql } from '@prisma/orm-postgres/migration';
+import { Migration, MigrationCLI, col, lit, sql } from '@prisma/orm-postgres/migration';
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
 
@@ -18,6 +18,15 @@ export default class M extends Migration<Start, End> {
 
   override get operations() {
     return [
+      this.addColumn({
+        schema: 'public',
+        table: 'Filing',
+        column: col('beforeLimit', 'bool', {
+          notNull: true,
+          default: lit(false),
+          codecRef: { codecId: 'pg/bool@1' },
+        }),
+      }),
       this.addCheckConstraint({
         schema: 'public',
         table: 'Document',
@@ -48,13 +57,15 @@ export default class M extends Migration<Start, End> {
         constraint: 'User_email_lowercase_9b410a78',
         expression: sql`email = lower(email)`,
       }),
-      // Two requests at once could leave a person with two open returns. Keep the newest, the one the app shows.
-      this.dataTransform(this.endContract, 'discard-older-open-filings', {
+      // Two requests at once could leave a person with two open returns. They all stay open: the
+      // older ones are only marked, so that the limit of one skips them.
+      this.dataTransform(this.endContract, 'mark-older-open-filings', {
         check: () =>
           db.public.Filing.select('id')
             .where((f, fns) =>
               fns.and(
                 fns.in(f.status, [...OPEN]),
+                fns.eq(f.beforeLimit, false),
                 fns.exists(
                   newer.select('id').where((n, fns) =>
                     fns.and(
@@ -71,9 +82,14 @@ export default class M extends Migration<Start, End> {
             )
             .limit(1),
         run: () =>
-          db.public.Filing.update({ status: 'discarded' }).where((f, fns) =>
+          // Turns false into true, and keeps updatedAt, which would otherwise be set to a new time.
+          db.public.Filing.update((f, fns) => ({
+            beforeLimit: fns.eq(f.beforeLimit, false),
+            updatedAt: f.updatedAt,
+          })).where((f, fns) =>
             fns.and(
               fns.in(f.status, [...OPEN]),
+              fns.eq(f.beforeLimit, false),
               fns.exists(
                 newer.select('id').where((n, fns) =>
                   fns.and(
@@ -92,9 +108,12 @@ export default class M extends Migration<Start, End> {
       this.createIndex({
         schema: 'public',
         table: 'Filing',
-        index: 'Filing_one_open_1f03fc36',
+        index: 'Filing_one_open_cec76798',
         columns: ['userId'],
-        extras: { where: sql`status NOT IN ('submitted', 'discarded')`, unique: true },
+        extras: {
+          where: sql`status NOT IN ('submitted', 'discarded') AND NOT "beforeLimit"`,
+          unique: true,
+        },
       }),
       this.createIndex({
         schema: 'public',

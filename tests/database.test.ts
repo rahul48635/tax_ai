@@ -41,6 +41,13 @@ describe.runIf(TEST_DATABASE_URL)("database", () => {
     expect((await filings()).map((f) => f.status).sort()).toEqual(["discarded", "review_figures"]);
   });
 
+  it("replaces older returns that were open before the limit when the person starts again", async () => {
+    await tables().Filing.create({ userId, assessmentYear: "2026-27", status: "choose_regime", beforeLimit: true });
+    await add({ status: "failed" });
+    await startFiling(userId);
+    expect((await filings()).map((f) => f.status).sort()).toEqual(["discarded", "discarded", "review_figures"]);
+  });
+
   it("does not start again while a step is being worked on", async () => {
     await tables().Filing.create({ userId, assessmentYear: "2026-27", status: "working" });
     await expect(startFiling(userId)).rejects.toMatchObject({ status: 409 });

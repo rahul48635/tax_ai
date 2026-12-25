@@ -88,12 +88,15 @@ model Filing {
   status         FilingStatus
   ackNumber      String?
   submittedAt    DateTime?
+  // True for returns that were already open beside a newer one when the limit below was added.
+  // They stay as they were, and the limit skips them. New returns never set it.
+  beforeLimit    Boolean      @default(false)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @onCreate(now()) @onUpdate(now())
 
   @@index([userId, createdAt])
   // One return in progress per person, however many requests arrive at once.
-  @@index([userId], unique: true, where: sql`status NOT IN ('submitted', 'discarded')`, name: "Filing_one_open")
+  @@index([userId], unique: true, where: sql`status NOT IN ('submitted', 'discarded') AND NOT "beforeLimit"`, name: "Filing_one_open")
   // One submitted return per person and year.
   @@index([userId, assessmentYear], unique: true, where: sql`status = 'submitted'`, name: "Filing_one_submitted")
   @@check(expression: sql`status <> 'submitted' OR ("ackNumber" IS NOT NULL AND "submittedAt" IS NOT NULL)`, name: "Filing_submitted_has_receipt")

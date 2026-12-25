@@ -324,6 +324,13 @@
                   "kind": "scalar"
                 }
               },
+              "beforeLimit": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -407,6 +414,9 @@
                 },
                 "assessmentYear": {
                   "column": "assessmentYear"
+                },
+                "beforeLimit": {
+                  "column": "beforeLimit"
                 },
                 "createdAt": {
                   "column": "createdAt"
@@ -883,6 +893,15 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "beforeLimit": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -957,10 +976,10 @@
                   "columns": [
                     "userId"
                   ],
-                  "name": "Filing_one_open_1f03fc36",
+                  "name": "Filing_one_open_cec76798",
                   "prefix": "Filing_one_open",
                   "unique": true,
-                  "where": "status NOT IN ('submitted', 'discarded')"
+                  "where": "status NOT IN ('submitted', 'discarded') AND NOT \"beforeLimit\""
                 },
                 {
                   "columns": [
@@ -1252,7 +1271,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "7c7f956196bc7a6a5ace78efb543fcdfb2ca1681b4aedab8a9f2beeed25cb729"
+    "storageHash": "d03d288ccee4256742b6826498934c5cf71b292b6a644a1fb192c2ba9ceffe59"
   },
   "execution": {
     "executionHash": "dd83e73c3902f4a07a63235ae1c9521650ea1d23b888333dc71217fcb145748a",

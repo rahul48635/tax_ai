@@ -104,6 +104,10 @@ export async function startFiling(userId: string) {
     // first keeps its return, and the database refuses a second open one.
     if (open)
       await tx.orm.public.Filing.where({ id: open.id, status: open.status }).updateAndCount({ status: "discarded" });
+    // Starting again also replaces the older returns that the limit skips.
+    await tx.orm.public.Filing.where({ userId, beforeLimit: true })
+      .where((f) => f.status.notIn(["submitted", "discarded", "working"]))
+      .updateAndCount({ status: "discarded" });
     return tx.orm.public.Filing.create({ userId, assessmentYear: RULES.assessmentYear, status: "reading" });
   }).catch((error) => {
     if (breaksRule(error, "Filing_one_open")) throw new UserError("Your documents are already being read.", 409);

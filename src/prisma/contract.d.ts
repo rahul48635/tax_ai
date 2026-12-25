@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'7c7f956196bc7a6a5ace78efb543fcdfb2ca1681b4aedab8a9f2beeed25cb729'>;
+  StorageHashBase<'d03d288ccee4256742b6826498934c5cf71b292b6a644a1fb192c2ba9ceffe59'>;
 export type ExecutionHash =
   ExecutionHashBase<'dd83e73c3902f4a07a63235ae1c9521650ea1d23b888333dc71217fcb145748a'>;
 export type ProfileHash =
@@ -430,6 +430,7 @@ export namespace Models {
   export type public_Filing = {
     ackNumber: FieldOutputTypes['public']['Filing']['ackNumber'];
     assessmentYear: FieldOutputTypes['public']['Filing']['assessmentYear'];
+    beforeLimit: FieldOutputTypes['public']['Filing']['beforeLimit'];
     createdAt: FieldOutputTypes['public']['Filing']['createdAt'];
     id: FieldOutputTypes['public']['Filing']['id'];
     status: FieldOutputTypes['public']['Filing']['status'];
@@ -638,6 +639,16 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly beforeLimit: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
                 readonly createdAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -683,10 +694,10 @@ type ContractBase = Omit<
               uniques: readonly [];
               indexes: readonly [
                 {
-                  readonly name: 'Filing_one_open_1f03fc36';
+                  readonly name: 'Filing_one_open_cec76798';
                   readonly prefix: 'Filing_one_open';
                   readonly columns: readonly ['userId'];
-                  readonly where: "status NOT IN ('submitted', 'discarded')";
+                  readonly where: "status NOT IN ('submitted', 'discarded') AND NOT \"beforeLimit\"";
                   readonly unique: true;
                 },
                 {
@@ -1052,6 +1063,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly beforeLimit: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -1106,6 +1121,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly ackNumber: { readonly column: 'ackNumber' };
                 readonly assessmentYear: { readonly column: 'assessmentYear' };
+                readonly beforeLimit: { readonly column: 'beforeLimit' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly id: { readonly column: 'id' };
                 readonly status: { readonly column: 'status' };

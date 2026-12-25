@@ -1,5 +1,75 @@
 [
   {
+    "id": "column.public.Filing.beforeLimit",
+    "label": "Add column \"beforeLimit\" to \"Filing\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "beforeLimit",
+        "table": "Filing"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"beforeLimit\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Filing",
+          "beforeLimit"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"beforeLimit\" on \"Filing\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"beforeLimit\"",
+        "sql": "ALTER TABLE \"public\".\"Filing\" ADD COLUMN \"beforeLimit\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"beforeLimit\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Filing",
+          "beforeLimit"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"beforeLimit\" on \"Filing\""
+        }
+      },
+      {
+        "description": "verify column \"beforeLimit\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Filing",
+          "beforeLimit",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"beforeLimit\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Filing",
+          "beforeLimit",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
     "id": "checkConstraint.Document.Document_kind_check_42c5751c",
     "label": "Add check constraint \"Document_kind_check_42c5751c\" on \"Document\"",
     "operationClass": "additive",
@@ -235,16 +305,16 @@
     ]
   },
   {
-    "id": "data_migration.discard-older-open-filings",
-    "label": "Data transform: discard-older-open-filings",
+    "id": "data_migration.mark-older-open-filings",
+    "label": "Data transform: mark-older-open-filings",
     "operationClass": "data",
     "target": {
       "id": "postgres"
     },
     "precheck": [
       {
-        "description": "Check discard-older-open-filings has work to do",
-        "sql": "SELECT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" WHERE (\"Filing\".\"status\" IN ($1, $2, $3, $4, $5, $6, $7) AND EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" AS \"newer\" WHERE (\"newer\".\"userId\" = \"Filing\".\"userId\" AND \"newer\".\"status\" IN ($8, $9, $10, $11, $12, $13, $14) AND (\"newer\".\"createdAt\" > \"Filing\".\"createdAt\" OR (\"newer\".\"createdAt\" = \"Filing\".\"createdAt\" AND \"newer\".\"id\" > \"Filing\".\"id\"))))) LIMIT 1) AS ok",
+        "description": "Check mark-older-open-filings has work to do",
+        "sql": "SELECT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" WHERE (\"Filing\".\"status\" IN ($1, $2, $3, $4, $5, $6, $7) AND \"Filing\".\"beforeLimit\" = $8 AND EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" AS \"newer\" WHERE (\"newer\".\"userId\" = \"Filing\".\"userId\" AND \"newer\".\"status\" IN ($9, $10, $11, $12, $13, $14, $15) AND (\"newer\".\"createdAt\" > \"Filing\".\"createdAt\" OR (\"newer\".\"createdAt\" = \"Filing\".\"createdAt\" AND \"newer\".\"id\" > \"Filing\".\"id\"))))) LIMIT 1) AS ok",
         "params": [
           "reading",
           "working",
@@ -253,6 +323,7 @@
           "approve_form",
           "blocked",
           "failed",
+          false,
           "reading",
           "working",
           "review_figures",
@@ -265,11 +336,10 @@
     ],
     "execute": [
       {
-        "description": "Run discard-older-open-filings",
-        "sql": "UPDATE \"public\".\"Filing\" SET \"status\" = $1, \"updatedAt\" = $2 WHERE (\"Filing\".\"status\" IN ($3, $4, $5, $6, $7, $8, $9) AND EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" AS \"newer\" WHERE (\"newer\".\"userId\" = \"Filing\".\"userId\" AND \"newer\".\"status\" IN ($10, $11, $12, $13, $14, $15, $16) AND (\"newer\".\"createdAt\" > \"Filing\".\"createdAt\" OR (\"newer\".\"createdAt\" = \"Filing\".\"createdAt\" AND \"newer\".\"id\" > \"Filing\".\"id\")))))",
+        "description": "Run mark-older-open-filings",
+        "sql": "UPDATE \"public\".\"Filing\" SET \"beforeLimit\" = \"Filing\".\"beforeLimit\" = $1, \"updatedAt\" = \"Filing\".\"updatedAt\" WHERE (\"Filing\".\"status\" IN ($2, $3, $4, $5, $6, $7, $8) AND \"Filing\".\"beforeLimit\" = $9 AND EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" AS \"newer\" WHERE (\"newer\".\"userId\" = \"Filing\".\"userId\" AND \"newer\".\"status\" IN ($10, $11, $12, $13, $14, $15, $16) AND (\"newer\".\"createdAt\" > \"Filing\".\"createdAt\" OR (\"newer\".\"createdAt\" = \"Filing\".\"createdAt\" AND \"newer\".\"id\" > \"Filing\".\"id\")))))",
         "params": [
-          "discarded",
-          "2026-12-25T14:51:52.804Z",
+          false,
           "reading",
           "working",
           "review_figures",
@@ -277,6 +347,7 @@
           "approve_form",
           "blocked",
           "failed",
+          false,
           "reading",
           "working",
           "review_figures",
@@ -289,8 +360,8 @@
     ],
     "postcheck": [
       {
-        "description": "Verify discard-older-open-filings resolved all violations",
-        "sql": "SELECT NOT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" WHERE (\"Filing\".\"status\" IN ($1, $2, $3, $4, $5, $6, $7) AND EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" AS \"newer\" WHERE (\"newer\".\"userId\" = \"Filing\".\"userId\" AND \"newer\".\"status\" IN ($8, $9, $10, $11, $12, $13, $14) AND (\"newer\".\"createdAt\" > \"Filing\".\"createdAt\" OR (\"newer\".\"createdAt\" = \"Filing\".\"createdAt\" AND \"newer\".\"id\" > \"Filing\".\"id\"))))) LIMIT 1) AS ok",
+        "description": "Verify mark-older-open-filings resolved all violations",
+        "sql": "SELECT NOT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" WHERE (\"Filing\".\"status\" IN ($1, $2, $3, $4, $5, $6, $7) AND \"Filing\".\"beforeLimit\" = $8 AND EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" AS \"newer\" WHERE (\"newer\".\"userId\" = \"Filing\".\"userId\" AND \"newer\".\"status\" IN ($9, $10, $11, $12, $13, $14, $15) AND (\"newer\".\"createdAt\" > \"Filing\".\"createdAt\" OR (\"newer\".\"createdAt\" = \"Filing\".\"createdAt\" AND \"newer\".\"id\" > \"Filing\".\"id\"))))) LIMIT 1) AS ok",
         "params": [
           "reading",
           "working",
@@ -299,6 +370,7 @@
           "approve_form",
           "blocked",
           "failed",
+          false,
           "reading",
           "working",
           "review_figures",
@@ -311,44 +383,44 @@
     ]
   },
   {
-    "id": "index.Filing.Filing_one_open_1f03fc36",
-    "label": "Create index \"Filing_one_open_1f03fc36\" on \"Filing\"",
+    "id": "index.Filing.Filing_one_open_cec76798",
+    "label": "Create index \"Filing_one_open_cec76798\" on \"Filing\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres",
       "details": {
         "schema": "public",
         "objectType": "index",
-        "name": "Filing_one_open_1f03fc36",
+        "name": "Filing_one_open_cec76798",
         "table": "Filing"
       }
     },
     "precheck": [
       {
-        "description": "ensure index \"Filing_one_open_1f03fc36\" does not exist",
+        "description": "ensure index \"Filing_one_open_cec76798\" does not exist",
         "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
         "params": [
-          "\"public\".\"Filing_one_open_1f03fc36\""
+          "\"public\".\"Filing_one_open_cec76798\""
         ],
         "expectation": {
           "expects": "absent",
-          "object": "index \"Filing_one_open_1f03fc36\""
+          "object": "index \"Filing_one_open_cec76798\""
         }
       }
     ],
     "execute": [
       {
-        "description": "create index \"Filing_one_open_1f03fc36\"",
-        "sql": "CREATE UNIQUE INDEX \"Filing_one_open_1f03fc36\" ON \"public\".\"Filing\" (\"userId\") WHERE (status NOT IN ('submitted', 'discarded'))",
+        "description": "create index \"Filing_one_open_cec76798\"",
+        "sql": "CREATE UNIQUE INDEX \"Filing_one_open_cec76798\" ON \"public\".\"Filing\" (\"userId\") WHERE (status NOT IN ('submitted', 'discarded') AND NOT \"beforeLimit\")",
         "params": []
       }
     ],
     "postcheck": [
       {
-        "description": "verify index \"Filing_one_open_1f03fc36\" exists on \"Filing\" with the planned definition",
+        "description": "verify index \"Filing_one_open_cec76798\" exists on \"Filing\" with the planned definition",
         "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
         "params": [
-          "\"public\".\"Filing_one_open_1f03fc36\"",
+          "\"public\".\"Filing_one_open_cec76798\"",
           "i",
           "I",
           "\"public\".\"Filing\"",
