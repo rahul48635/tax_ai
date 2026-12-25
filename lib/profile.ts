@@ -26,7 +26,7 @@ export async function getProfile(userId: string): Promise<ProfileData | null> {
     address: decrypt(p.addressEnc, `${userId}:address`),
     bankAccount: decrypt(p.bankAccountEnc, `${userId}:bank`),
     ifsc: p.ifsc,
-    situations: p.situations as Situation[],
+    situations: [...p.situations],
   };
 }
 

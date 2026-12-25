@@ -181,6 +181,10 @@ erDiagram
     }
 ```
 
+The database checks some rules itself, so a mistake in the code can't break them: one return in progress per person, one
+submitted return per person and year, no submitted return without a receipt, and only known values for a status, a kind
+of document or a situation. Deleting a user deletes everything in these tables that belongs to them.
+
 LangSmith tracing is optional. Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY`. Inputs and outputs stay hidden,
 because they contain tax data.
 
@@ -258,7 +262,9 @@ describe it in `lib/openapi.ts`. `npm test` fails if one is missing.
 ### Checks on every pull request
 
 GitHub runs `.github/workflows/checks.yml`: a clean install, lint, types, tests and a production build. It needs no
-secrets. It also starts the Docker Compose setup and creates an account in it. To make it a gate, protect `main` in the repository settings and require the check to pass before merging.
+secrets. The tests of the tables run there against a new Postgres. To run them yourself, set `TEST_DATABASE_URL` to an
+empty server you don't mind them writing to, never your real one, and run `npm run db:migrate` with `DATABASE_URL` set to
+the same address first. It also starts the Docker Compose setup and creates an account in it. To make it a gate, protect `main` in the repository settings and require the check to pass before merging.
 
 ### Change the tables
 

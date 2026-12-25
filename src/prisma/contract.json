@@ -32,6 +32,103 @@
   "domain": {
     "namespaces": {
       "public": {
+        "enum": {
+          "DocumentKind": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "form16",
+                "value": "form16"
+              },
+              {
+                "name": "ais",
+                "value": "ais"
+              },
+              {
+                "name": "form26as",
+                "value": "form26as"
+              },
+              {
+                "name": "bank",
+                "value": "bank"
+              },
+              {
+                "name": "proof",
+                "value": "proof"
+              }
+            ]
+          },
+          "FilingStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "reading",
+                "value": "reading"
+              },
+              {
+                "name": "working",
+                "value": "working"
+              },
+              {
+                "name": "review_figures",
+                "value": "review_figures"
+              },
+              {
+                "name": "choose_regime",
+                "value": "choose_regime"
+              },
+              {
+                "name": "approve_form",
+                "value": "approve_form"
+              },
+              {
+                "name": "blocked",
+                "value": "blocked"
+              },
+              {
+                "name": "failed",
+                "value": "failed"
+              },
+              {
+                "name": "submitted",
+                "value": "submitted"
+              },
+              {
+                "name": "discarded",
+                "value": "discarded"
+              }
+            ]
+          },
+          "Situation": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "notResident",
+                "value": "notResident"
+              },
+              {
+                "name": "rent",
+                "value": "rent"
+              },
+              {
+                "name": "capitalGains",
+                "value": "capitalGains"
+              },
+              {
+                "name": "business",
+                "value": "business"
+              },
+              {
+                "name": "foreign",
+                "value": "foreign"
+              },
+              {
+                "name": "director",
+                "value": "director"
+              }
+            ]
+          }
+        },
         "models": {
           "AuditEvent": {
             "fields": {
@@ -145,6 +242,12 @@
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "DocumentKind",
+                  "namespaceId": "public",
+                  "plane": "domain"
                 }
               },
               "textEnc": {
@@ -221,6 +324,13 @@
                   "kind": "scalar"
                 }
               },
+              "beforeLimit": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -243,6 +353,12 @@
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "FilingStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
                 }
               },
               "submittedAt": {
@@ -299,6 +415,9 @@
                 "assessmentYear": {
                   "column": "assessmentYear"
                 },
+                "beforeLimit": {
+                  "column": "beforeLimit"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
@@ -349,7 +468,24 @@
                 }
               }
             },
-            "relations": {},
+            "relations": {
+              "filing": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "filingId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Filing",
+                  "namespace": "public"
+                }
+              }
+            },
             "storage": {
               "fields": {
                 "ackNumber": {
@@ -418,6 +554,12 @@
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "Situation",
+                  "namespaceId": "public",
+                  "plane": "domain"
                 }
               },
               "updatedAt": {
@@ -636,6 +778,13 @@
               "uniques": []
             },
             "Document": {
+              "checks": [
+                {
+                  "expression": "\"kind\" IN ('form16', 'ais', 'form26as', 'bank', 'proof')",
+                  "name": "Document_kind_check_42c5751c",
+                  "prefix": "Document_kind_check"
+                }
+              ],
               "columns": {
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -662,7 +811,13 @@
                 "kind": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
-                  "nullable": false
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "DocumentKind",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
                 },
                 "textEnc": {
                   "codecId": "pg/text@1",
@@ -715,6 +870,18 @@
               "uniques": []
             },
             "Filing": {
+              "checks": [
+                {
+                  "expression": "\"status\" IN ('reading', 'working', 'review_figures', 'choose_regime', 'approve_form', 'blocked', 'failed', 'submitted', 'discarded')",
+                  "name": "Filing_status_check_b5304314",
+                  "prefix": "Filing_status_check"
+                },
+                {
+                  "expression": "status <> 'submitted' OR (\"ackNumber\" IS NOT NULL AND \"submittedAt\" IS NOT NULL)",
+                  "name": "Filing_submitted_has_receipt_f1f545f5",
+                  "prefix": "Filing_submitted_has_receipt"
+                }
+              ],
               "columns": {
                 "ackNumber": {
                   "codecId": "pg/text@1",
@@ -724,6 +891,15 @@
                 "assessmentYear": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "nullable": false
+                },
+                "beforeLimit": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
                   "nullable": false
                 },
                 "createdAt": {
@@ -746,7 +922,13 @@
                 "status": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
-                  "nullable": false
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "FilingStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
                 },
                 "submittedAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -792,6 +974,25 @@
               "indexes": [
                 {
                   "columns": [
+                    "userId"
+                  ],
+                  "name": "Filing_one_open_cec76798",
+                  "prefix": "Filing_one_open",
+                  "unique": true,
+                  "where": "status NOT IN ('submitted', 'discarded') AND NOT \"beforeLimit\""
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "assessmentYear"
+                  ],
+                  "name": "Filing_one_submitted_fbb5ada4",
+                  "prefix": "Filing_one_submitted",
+                  "unique": true,
+                  "where": "status = 'submitted'"
+                },
+                {
+                  "columns": [
                     "userId",
                     "createdAt"
                   ],
@@ -832,7 +1033,28 @@
                   }
                 }
               },
-              "foreignKeys": [],
+              "foreignKeys": [
+                {
+                  "index": {
+                    "primaryKey": true
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "filingId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "PracticeSubmission"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Filing"
+                  }
+                }
+              ],
               "indexes": [],
               "primaryKey": {
                 "columns": [
@@ -849,6 +1071,11 @@
             },
             "Profile": {
               "checks": [
+                {
+                  "expression": "array_remove(\"situations\", NULL) <@ '{\"notResident\",\"rent\",\"capitalGains\",\"business\",\"foreign\",\"director\"}'",
+                  "name": "Profile_situations_check_518187bf",
+                  "prefix": "Profile_situations_check"
+                },
                 {
                   "expression": "array_position(\"situations\", NULL) IS NULL",
                   "name": "Profile_situations_elem_not_null_c6b4cb25",
@@ -892,7 +1119,13 @@
                   "many": {
                     "elementNullable": false
                   },
-                  "nullable": false
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "Situation",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
                 },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -939,6 +1172,13 @@
               "uniques": []
             },
             "User": {
+              "checks": [
+                {
+                  "expression": "email = lower(email)",
+                  "name": "User_email_lowercase_9b410a78",
+                  "prefix": "User_email_lowercase"
+                }
+              ],
               "columns": {
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -988,13 +1228,50 @@
                 }
               ]
             }
+          },
+          "valueSet": {
+            "DocumentKind": {
+              "kind": "valueSet",
+              "values": [
+                "form16",
+                "ais",
+                "form26as",
+                "bank",
+                "proof"
+              ]
+            },
+            "FilingStatus": {
+              "kind": "valueSet",
+              "values": [
+                "reading",
+                "working",
+                "review_figures",
+                "choose_regime",
+                "approve_form",
+                "blocked",
+                "failed",
+                "submitted",
+                "discarded"
+              ]
+            },
+            "Situation": {
+              "kind": "valueSet",
+              "values": [
+                "notResident",
+                "rent",
+                "capitalGains",
+                "business",
+                "foreign",
+                "director"
+              ]
+            }
           }
         },
         "id": "public",
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "da91794e5d46011d3d8e9b8471d364b811b52e68142f4a71f3e8223758b1b495"
+    "storageHash": "d03d288ccee4256742b6826498934c5cf71b292b6a644a1fb192c2ba9ceffe59"
   },
   "execution": {
     "executionHash": "dd83e73c3902f4a07a63235ae1c9521650ea1d23b888333dc71217fcb145748a",

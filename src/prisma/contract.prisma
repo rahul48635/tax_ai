@@ -6,6 +6,40 @@ capabilities {
   +postgresDriver
 }
 
+// The database refuses any other value in a column of these types.
+enum DocumentKind {
+  @@type("pg/text@1")
+  form16 = "form16"
+  ais = "ais"
+  form26as = "form26as"
+  bank = "bank"
+  proof = "proof"
+}
+
+enum FilingStatus {
+  @@type("pg/text@1")
+  reading = "reading"
+  working = "working"
+  // The three stops, where the return waits for the person.
+  review_figures = "review_figures"
+  choose_regime = "choose_regime"
+  approve_form = "approve_form"
+  blocked = "blocked"
+  failed = "failed"
+  submitted = "submitted"
+  discarded = "discarded"
+}
+
+enum Situation {
+  @@type("pg/text@1")
+  notResident = "notResident"
+  rent = "rent"
+  capitalGains = "capitalGains"
+  business = "business"
+  foreign = "foreign"
+  director = "director"
+}
+
 model User {
   id           String   @id @onCreate(uuid(7))
   email        String   @unique
@@ -13,12 +47,15 @@ model User {
   // scrypt hash. Empty for accounts that only use Google.
   passwordHash String?
   createdAt    DateTime @default(now())
+
+  // Sign-in looks addresses up in lower case, so one saved any other way could never be found.
+  @@check(expression: sql`email = lower(email)`, name: "User_email_lowercase")
 }
 
 // Values whose names end in Enc are AES-256-GCM encrypted by lib/crypto.ts.
 model Profile {
-  userId         String   @id
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String      @id
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   fullName       String
   panEnc         String
   dobEnc         String
@@ -26,35 +63,43 @@ model Profile {
   bankAccountEnc String
   ifsc           String
   // Situations that ITR-1, or this version of the app, cannot handle.
-  situations     String[]
-  updatedAt      DateTime @onCreate(now()) @onUpdate(now())
+  situations     Situation[]
+  updatedAt      DateTime    @onCreate(now()) @onUpdate(now())
 }
 
 model Document {
-  id        String   @id @onCreate(uuid(7))
+  id        String       @id @onCreate(uuid(7))
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kind      String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      DocumentKind
   fileName  String
   // Encrypted text of the document. The original file is not kept.
   textEnc   String
-  createdAt DateTime @default(now())
+  createdAt DateTime     @default(now())
 
   @@index([userId])
 }
 
 model Filing {
-  id             String    @id @onCreate(uuid(7))
+  id             String       @id @onCreate(uuid(7))
   userId         String
-  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
   assessmentYear String
-  status         String
+  status         FilingStatus
   ackNumber      String?
   submittedAt    DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @onCreate(now()) @onUpdate(now())
+  // True for returns that were already open beside a newer one when the limit below was added.
+  // They stay as they were, and the limit skips them. New returns never set it.
+  beforeLimit    Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @onCreate(now()) @onUpdate(now())
 
   @@index([userId, createdAt])
+  // One return in progress per person, however many requests arrive at once.
+  @@index([userId], unique: true, where: sql`status NOT IN ('submitted', 'discarded') AND NOT "beforeLimit"`, name: "Filing_one_open")
+  // One submitted return per person and year.
+  @@index([userId, assessmentYear], unique: true, where: sql`status = 'submitted'`, name: "Filing_one_submitted")
+  @@check(expression: sql`status <> 'submitted' OR ("ackNumber" IS NOT NULL AND "submittedAt" IS NOT NULL)`, name: "Filing_submitted_has_receipt")
 }
 
 model AuditEvent {
@@ -71,6 +116,7 @@ model AuditEvent {
 // The practice portal's own record. One row per filing, so a retry cannot file twice.
 model PracticeSubmission {
   filingId    String   @id
+  filing      Filing   @relation(fields: [filingId], references: [id], onDelete: Cascade)
   ackNumber   String   @unique
   submittedAt DateTime @default(now())
 }
