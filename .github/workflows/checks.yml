@@ -1,0 +1,60 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces a run that is still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    name: Lint, types, tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 5
+    env:
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  stack:
+    name: Docker Compose starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: cp env.example .env
+      - run: docker compose up --build --detach
+      - name: Open a page
+        run: curl --fail --silent --show-error --output /dev/null --retry 20 --retry-delay 3 --retry-all-errors http://localhost:3000/signin
+      - name: Create an account, which needs the database and Redis
+        run: |
+          curl --fail-with-body --silent --show-error http://localhost:3000/api/register \
+            --header "Content-Type: application/json" --data '{"email":"check@example.com","password":"a long password"}'
+      - if: failure()
+        run: docker compose logs

@@ -24,7 +24,7 @@ export const authOptions: NextAuthOptions = {
         const email = credentials?.email?.trim().toLowerCase();
         const password = credentials?.password;
         if (!email || !password || password.length > 200) return null;
-        if (!allow(`login:${email}`, 10, 15 * 60_000)) return null;
+        if (!(await allow(`login:${email}`, 10, 15 * 60_000))) return null;
         const user = await db().orm.public.User.where({ email }).first();
         if (!(await checkPassword(password, user?.passwordHash ?? null)) || !user)
           return null;

@@ -1,0 +1,46 @@
+/* Swagger UI, in this site's black. The selectors match its own dark theme, so they can replace it. */
+html.dark-mode { background: #000; }
+html.dark-mode .swagger-ui { background: none; color: #fff; }
+.swagger-ui .wrapper { max-width: none; padding: 0; }
+/* The page already has a heading, and the browser sends the session cookie by itself. */
+.swagger-ui .information-container, .swagger-ui .scheme-container, .swagger-ui .authorization__btn { display: none; }
+.swagger-ui, .swagger-ui *:not(pre, pre *, code, textarea) { font-family: inherit !important; }
+
+/* Groups */
+html.dark-mode .swagger-ui .opblock-tag { flex-wrap: wrap; gap: 0 1rem; margin: 0; padding: 2.2rem 0 .8rem; border: 0; color: #fff; font-size: 1.5rem; font-stretch: 110%; }
+html.dark-mode .swagger-ui .opblock-tag:hover { background: none; }
+html.dark-mode .swagger-ui .opblock-tag small { padding: 0; color: var(--color-dim); font-size: 1.0625rem; font-stretch: 100%; }
+html.dark-mode .swagger-ui .opblock-tag small p { margin: 0; color: inherit; font-size: inherit; }
+
+/* Routes: one quiet panel each, whatever the method. Only removing something is red. */
+html.dark-mode .swagger-ui .opblock[class] { margin: 0 0 .7rem; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-raised); box-shadow: none; }
+html.dark-mode .swagger-ui .opblock[class] .opblock-summary { gap: .4rem; padding: .7rem .9rem; border-color: var(--color-line); }
+html.dark-mode .swagger-ui .opblock[class] .opblock-summary-method { min-width: 5.2rem; padding: .3rem .5rem; border-radius: 3px; background: #fff; color: var(--color-ink); font-size: .95rem; font-weight: 650; }
+html.dark-mode .swagger-ui .opblock.opblock-delete .opblock-summary-method { background: var(--color-bad); color: #000; }
+html.dark-mode .swagger-ui .opblock .opblock-summary-path { color: #fff; font-size: 1.0625rem; font-weight: 620; }
+html.dark-mode .swagger-ui .opblock .opblock-summary-description { color: var(--color-dim); font-size: 1rem; }
+html.dark-mode .swagger-ui .opblock[class] .opblock-section-header { min-height: 0; padding: .6rem 1.25rem; border-color: var(--color-line); background: none; box-shadow: none; }
+html.dark-mode .swagger-ui .opblock[class] .opblock-body > .opblock-description-wrapper { border-color: var(--color-line); }
+html.dark-mode .swagger-ui .opblock[class] .opblock-section-header h4 { font-size: 1.0625rem; }
+html.dark-mode .swagger-ui .opblock[class] .tab-header .tab-item .opblock-title span::after { background: #fff !important; }
+html.dark-mode .swagger-ui :is(.opblock-description-wrapper p, .renderedMarkdown p, .response-col_description, .parameter__name, .response-col_status, table thead tr :is(td, th), .tab li, .opblock-title_normal p) { color: #fff; font-size: 1rem; }
+html.dark-mode .swagger-ui table thead tr :is(td, th) { border-color: var(--color-line); color: var(--color-dim); font-weight: 500; }
+html.dark-mode .swagger-ui :is(.parameter__type, .parameter__in, .response-control-media-type__accept-message, .response-control-media-type__title) { color: var(--color-dim); font-size: .95rem; }
+
+/* Yellow is the button that sends something. */
+html.dark-mode .swagger-ui .btn { border-color: rgb(255 255 255 / .34); border-radius: 8px; box-shadow: none; color: #fff; font-size: 1rem; }
+html.dark-mode .swagger-ui .btn-group { gap: .8rem; padding: 1.25rem; }
+html.dark-mode .swagger-ui .btn-group .btn[class] { border-width: 1px; border-radius: 8px; }
+html.dark-mode .swagger-ui .opblock .btn.execute { border-color: var(--color-marker); background: var(--color-marker); color: #000; font-weight: 640; }
+html.dark-mode .swagger-ui .opblock .opblock-section-header .try-out__btn[class] { padding: .3rem 1rem; border: 1px solid rgb(255 255 255 / .34); color: #fff; }
+
+/* Fields and code */
+html.dark-mode .swagger-ui :is(input[type="text"], input[type="password"], input[type="file"], textarea, select) { border: 1px solid rgb(255 255 255 / .34); border-radius: 8px; background-color: #0e0e0e; box-shadow: none; color: #fff; font-size: 1rem; }
+html.dark-mode .swagger-ui .opblock[class] .opblock-body :is(pre.microlight[class], .request-url pre[class], .curl-command pre[class]) { padding: .9rem 1rem !important; border: 1px solid var(--color-line); border-radius: 8px; background: #000 !important; }
+html.dark-mode .swagger-ui .examples-select__section-label { color: var(--color-dim); }
+html.dark-mode .swagger-ui .responses-inner { padding: 1.25rem; }
+.swagger-ui :focus-visible { outline: 3px solid var(--color-marker) !important; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .swagger-ui .opblock .opblock-summary-description { flex-basis: 100%; }
+  .swagger-ui .opblock .opblock-summary { flex-wrap: wrap; }
+}

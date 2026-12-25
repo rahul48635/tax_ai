@@ -1,8 +1,14 @@
 "use client";
+import { useEffect } from "react";
 import { Logo } from "@/components/Logo";
+import { report } from "@/components/report";
 
 /** Shown when a page can't load, for example when the database can't be reached. */
-export default function ErrorPage({ retry }: { error: unknown; retry: () => void }) {
+export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
+  useEffect(() => {
+    // An error with a digest comes from the server, which has already reported it.
+    if (!(error as { digest?: string } | null)?.digest) report(error);
+  }, [error]);
   return (
     <main className="mx-auto max-w-7xl px-5 py-5 sm:px-8">
       <Logo />

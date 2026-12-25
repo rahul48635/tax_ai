@@ -1,0 +1,8 @@
+.git
+.github
+.next
+node_modules
+docs
+tests
+# Settings and secrets are given to the containers when they start, never built in.
+.env*
