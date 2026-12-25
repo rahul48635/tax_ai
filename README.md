@@ -212,6 +212,11 @@ The OpenAPI 3.1 file behind that page is at `/api/openapi`, ready to import into
 It is built from the same zod checks that the routes run, so a changed limit shows up by itself. After adding a route,
 describe it in `lib/openapi.ts`. `npm test` fails if one is missing.
 
+### Checks on every pull request
+
+GitHub runs `.github/workflows/checks.yml`: a clean install, lint, types, tests and a production build. It needs no
+secrets. To make it a gate, protect `main` in the repository settings and require the check to pass before merging.
+
 ### Change the tables
 
 1. Edit `src/prisma/contract.prisma`.
