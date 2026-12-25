@@ -135,6 +135,7 @@ flowchart LR
 | Tax rates, limits and calculator (plain code, no model) | `lib/tax/` |
 | Rule notes and search (RAG) | `lib/rag/` |
 | Practice portal | `lib/portal.ts` |
+| API docs, written from the routes' own checks | `lib/openapi.ts` |
 | Tables, with Prisma 8 | `src/prisma/contract.prisma`, `lib/db.ts` |
 
 The tables:
@@ -202,6 +203,14 @@ July 2026. Leave it empty (`DEMO_FILING_DATE=`) to apply the rules for today's d
 
 **Google sign-in.** Add `http://localhost:3000/api/auth/callback/google` to the authorised redirect URIs of your OAuth
 client in Google Cloud.
+
+### See the API
+
+http://localhost:3000/docs lists every route and lets you try it. Sign in first, because most routes need an account.
+The OpenAPI 3.1 file behind that page is at `/api/openapi`, ready to import into Postman.
+
+It is built from the same zod checks that the routes run, so a changed limit shows up by itself. After adding a route,
+describe it in `lib/openapi.ts`. `npm test` fails if one is missing.
 
 ### Change the tables
 

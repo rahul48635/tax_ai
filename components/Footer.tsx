@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 
 const LINKS = [
-  ["Learn", [["How it works", "/#how"], ["Compare regimes", "/#regimes"], ["Privacy", "/#privacy"]]],
+  ["Learn", [["How it works", "/#how"], ["Compare regimes", "/#regimes"], ["Privacy", "/#privacy"], ["API docs", "/docs"]]],
   ["Your account", [["Sign in", "/signin"], ["Your return", "/filing"], ["Your details", "/profile"]]],
 ] as const;
 

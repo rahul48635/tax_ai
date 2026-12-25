@@ -38,6 +38,7 @@
     "pg": "^8.23.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "swagger-ui-dist": "^5.36.0",
     "temporal-polyfill": "^1.0.8",
     "three": "^0.188.0",
     "unpdf": "^2.2.3",
@@ -59,5 +60,8 @@
   },
   "overrides": {
     "tar": "^8.2.1"
+  },
+  "scarfSettings": {
+    "enabled": false
   }
 }
