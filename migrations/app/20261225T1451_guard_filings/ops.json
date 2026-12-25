@@ -1,0 +1,463 @@
+[
+  {
+    "id": "checkConstraint.Document.Document_kind_check_42c5751c",
+    "label": "Add check constraint \"Document_kind_check_42c5751c\" on \"Document\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Document_kind_check_42c5751c",
+        "table": "Document"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Document_kind_check_42c5751c\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Document_kind_check_42c5751c",
+          "public",
+          "\"public\".\"Document\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Document_kind_check_42c5751c\" on \"Document\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"Document_kind_check_42c5751c\"",
+        "sql": "ALTER TABLE \"public\".\"Document\" ADD CONSTRAINT \"Document_kind_check_42c5751c\" CHECK (\"kind\" IN ('form16', 'ais', 'form26as', 'bank', 'proof'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"Document_kind_check_42c5751c\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "Document_kind_check_42c5751c",
+          "public",
+          "\"public\".\"Document\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Filing.Filing_status_check_b5304314",
+    "label": "Add check constraint \"Filing_status_check_b5304314\" on \"Filing\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Filing_status_check_b5304314",
+        "table": "Filing"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Filing_status_check_b5304314\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Filing_status_check_b5304314",
+          "public",
+          "\"public\".\"Filing\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Filing_status_check_b5304314\" on \"Filing\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"Filing_status_check_b5304314\"",
+        "sql": "ALTER TABLE \"public\".\"Filing\" ADD CONSTRAINT \"Filing_status_check_b5304314\" CHECK (\"status\" IN ('reading', 'working', 'review_figures', 'choose_regime', 'approve_form', 'blocked', 'failed', 'submitted', 'discarded'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"Filing_status_check_b5304314\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "Filing_status_check_b5304314",
+          "public",
+          "\"public\".\"Filing\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Filing.Filing_submitted_has_receipt_f1f545f5",
+    "label": "Add check constraint \"Filing_submitted_has_receipt_f1f545f5\" on \"Filing\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Filing_submitted_has_receipt_f1f545f5",
+        "table": "Filing"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Filing_submitted_has_receipt_f1f545f5\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Filing_submitted_has_receipt_f1f545f5",
+          "public",
+          "\"public\".\"Filing\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Filing_submitted_has_receipt_f1f545f5\" on \"Filing\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"Filing_submitted_has_receipt_f1f545f5\"",
+        "sql": "ALTER TABLE \"public\".\"Filing\" ADD CONSTRAINT \"Filing_submitted_has_receipt_f1f545f5\" CHECK (status <> 'submitted' OR (\"ackNumber\" IS NOT NULL AND \"submittedAt\" IS NOT NULL))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"Filing_submitted_has_receipt_f1f545f5\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "Filing_submitted_has_receipt_f1f545f5",
+          "public",
+          "\"public\".\"Filing\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Profile.Profile_situations_check_518187bf",
+    "label": "Add check constraint \"Profile_situations_check_518187bf\" on \"Profile\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Profile_situations_check_518187bf",
+        "table": "Profile"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Profile_situations_check_518187bf\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Profile_situations_check_518187bf",
+          "public",
+          "\"public\".\"Profile\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Profile_situations_check_518187bf\" on \"Profile\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"Profile_situations_check_518187bf\"",
+        "sql": "ALTER TABLE \"public\".\"Profile\" ADD CONSTRAINT \"Profile_situations_check_518187bf\" CHECK (array_remove(\"situations\", NULL) <@ '{\"notResident\",\"rent\",\"capitalGains\",\"business\",\"foreign\",\"director\"}')"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"Profile_situations_check_518187bf\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "Profile_situations_check_518187bf",
+          "public",
+          "\"public\".\"Profile\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.User.User_email_lowercase_9b410a78",
+    "label": "Add check constraint \"User_email_lowercase_9b410a78\" on \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "User_email_lowercase_9b410a78",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"User_email_lowercase_9b410a78\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "User_email_lowercase_9b410a78",
+          "public",
+          "\"public\".\"User\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"User_email_lowercase_9b410a78\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"User_email_lowercase_9b410a78\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD CONSTRAINT \"User_email_lowercase_9b410a78\" CHECK (email = lower(email))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"User_email_lowercase_9b410a78\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "User_email_lowercase_9b410a78",
+          "public",
+          "\"public\".\"User\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data_migration.discard-older-open-filings",
+    "label": "Data transform: discard-older-open-filings",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "Check discard-older-open-filings has work to do",
+        "sql": "SELECT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" WHERE (\"Filing\".\"status\" IN ($1, $2, $3, $4, $5, $6, $7) AND EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" AS \"newer\" WHERE (\"newer\".\"userId\" = \"Filing\".\"userId\" AND \"newer\".\"status\" IN ($8, $9, $10, $11, $12, $13, $14) AND (\"newer\".\"createdAt\" > \"Filing\".\"createdAt\" OR (\"newer\".\"createdAt\" = \"Filing\".\"createdAt\" AND \"newer\".\"id\" > \"Filing\".\"id\"))))) LIMIT 1) AS ok",
+        "params": [
+          "reading",
+          "working",
+          "review_figures",
+          "choose_regime",
+          "approve_form",
+          "blocked",
+          "failed",
+          "reading",
+          "working",
+          "review_figures",
+          "choose_regime",
+          "approve_form",
+          "blocked",
+          "failed"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "Run discard-older-open-filings",
+        "sql": "UPDATE \"public\".\"Filing\" SET \"status\" = $1, \"updatedAt\" = $2 WHERE (\"Filing\".\"status\" IN ($3, $4, $5, $6, $7, $8, $9) AND EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" AS \"newer\" WHERE (\"newer\".\"userId\" = \"Filing\".\"userId\" AND \"newer\".\"status\" IN ($10, $11, $12, $13, $14, $15, $16) AND (\"newer\".\"createdAt\" > \"Filing\".\"createdAt\" OR (\"newer\".\"createdAt\" = \"Filing\".\"createdAt\" AND \"newer\".\"id\" > \"Filing\".\"id\")))))",
+        "params": [
+          "discarded",
+          "2026-12-25T14:51:52.804Z",
+          "reading",
+          "working",
+          "review_figures",
+          "choose_regime",
+          "approve_form",
+          "blocked",
+          "failed",
+          "reading",
+          "working",
+          "review_figures",
+          "choose_regime",
+          "approve_form",
+          "blocked",
+          "failed"
+        ]
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Verify discard-older-open-filings resolved all violations",
+        "sql": "SELECT NOT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" WHERE (\"Filing\".\"status\" IN ($1, $2, $3, $4, $5, $6, $7) AND EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Filing\" AS \"newer\" WHERE (\"newer\".\"userId\" = \"Filing\".\"userId\" AND \"newer\".\"status\" IN ($8, $9, $10, $11, $12, $13, $14) AND (\"newer\".\"createdAt\" > \"Filing\".\"createdAt\" OR (\"newer\".\"createdAt\" = \"Filing\".\"createdAt\" AND \"newer\".\"id\" > \"Filing\".\"id\"))))) LIMIT 1) AS ok",
+        "params": [
+          "reading",
+          "working",
+          "review_figures",
+          "choose_regime",
+          "approve_form",
+          "blocked",
+          "failed",
+          "reading",
+          "working",
+          "review_figures",
+          "choose_regime",
+          "approve_form",
+          "blocked",
+          "failed"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Filing.Filing_one_open_1f03fc36",
+    "label": "Create index \"Filing_one_open_1f03fc36\" on \"Filing\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Filing_one_open_1f03fc36",
+        "table": "Filing"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Filing_one_open_1f03fc36\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Filing_one_open_1f03fc36\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Filing_one_open_1f03fc36\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Filing_one_open_1f03fc36\"",
+        "sql": "CREATE UNIQUE INDEX \"Filing_one_open_1f03fc36\" ON \"public\".\"Filing\" (\"userId\") WHERE (status NOT IN ('submitted', 'discarded'))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Filing_one_open_1f03fc36\" exists on \"Filing\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Filing_one_open_1f03fc36\"",
+          "i",
+          "I",
+          "\"public\".\"Filing\"",
+          "btree",
+          "[\"userId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Filing.Filing_one_submitted_fbb5ada4",
+    "label": "Create index \"Filing_one_submitted_fbb5ada4\" on \"Filing\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Filing_one_submitted_fbb5ada4",
+        "table": "Filing"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Filing_one_submitted_fbb5ada4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Filing_one_submitted_fbb5ada4\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Filing_one_submitted_fbb5ada4\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Filing_one_submitted_fbb5ada4\"",
+        "sql": "CREATE UNIQUE INDEX \"Filing_one_submitted_fbb5ada4\" ON \"public\".\"Filing\" (\"userId\", \"assessmentYear\") WHERE (status = 'submitted')",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Filing_one_submitted_fbb5ada4\" exists on \"Filing\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Filing_one_submitted_fbb5ada4\"",
+          "i",
+          "I",
+          "\"public\".\"Filing\"",
+          "btree",
+          "[\"userId\",\"assessmentYear\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PracticeSubmission.PracticeSubmission_filingId_fkey",
+    "label": "Add foreign key \"PracticeSubmission_filingId_fkey\" on \"PracticeSubmission\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PracticeSubmission_filingId_fkey",
+        "table": "PracticeSubmission"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PracticeSubmission_filingId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PracticeSubmission_filingId_fkey",
+          "public",
+          "\"public\".\"PracticeSubmission\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PracticeSubmission_filingId_fkey\" on \"PracticeSubmission\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PracticeSubmission_filingId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PracticeSubmission\"\nADD CONSTRAINT \"PracticeSubmission_filingId_fkey\"\nFOREIGN KEY (\"filingId\")\nREFERENCES \"public\".\"Filing\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PracticeSubmission_filingId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PracticeSubmission_filingId_fkey",
+          "public",
+          "\"public\".\"PracticeSubmission\"",
+          "f",
+          "[\"filingId\"]",
+          "\"public\".\"Filing\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

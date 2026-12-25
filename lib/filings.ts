@@ -7,13 +7,12 @@ import { Answers, buildGraph, type AgentDeps, type FilingState, type Stop } from
 import { usesDemoReader } from "./agent/llm";
 import { decrypt, fingerprint } from "./crypto";
 import { databaseUrl } from "./database-url.mjs";
-import { db } from "./db";
+import { breaksRule, db } from "./db";
 import { redact } from "./documents";
 import { filingDate } from "./env";
 import { UserError } from "./http";
 import { practicePortal } from "./portal";
 import { getProfile } from "./profile";
-import type { DocumentKind } from "./tax/fields";
 import { RULES } from "./tax/rules";
 
 const deps: AgentDeps = {
@@ -25,7 +24,7 @@ const deps: AgentDeps = {
     return rows.map((r) => ({
       id: r.id,
       name: r.fileName,
-      kind: r.kind as DocumentKind,
+      kind: r.kind,
       text: redact(decrypt(r.textEnc, `${userId}:document`), profile ? [profile.fullName] : []),
     }));
   },
@@ -97,15 +96,18 @@ export async function startFiling(userId: string) {
   const open = await currentFiling(userId);
   if (open?.status === "reading" && Date.now() - open.updatedAt.getTime() < STUCK_AFTER_MS)
     throw new UserError("Your documents are already being read.", 409);
+  if (open?.status === "working") throw new UserError("Wait for the current step to finish.", 409);
   if (open?.status === "submitted") throw new UserError("You have already submitted this return.", 409);
 
-  await db().orm.public.Filing.where({ userId })
-    .where((f) => f.status.notIn(["submitted", "discarded"]))
-    .updateAndCount({ status: "discarded" });
-  const filing = await db().orm.public.Filing.create({
-    userId,
-    assessmentYear: RULES.assessmentYear,
-    status: "reading",
+  const filing = await db().transaction(async (tx) => {
+    // Only the return seen above, and only if nothing has moved it on since. Another request that got here
+    // first keeps its return, and the database refuses a second open one.
+    if (open)
+      await tx.orm.public.Filing.where({ id: open.id, status: open.status }).updateAndCount({ status: "discarded" });
+    return tx.orm.public.Filing.create({ userId, assessmentYear: RULES.assessmentYear, status: "reading" });
+  }).catch((error) => {
+    if (breaksRule(error, "Filing_one_open")) throw new UserError("Your documents are already being read.", 409);
+    throw error;
   });
   try {
     await (await getAgent()).invoke({ filingId: filing.id, userId }, thread(filing.id));

@@ -11,3 +11,9 @@ const connect = () =>
 const store = globalThis as typeof globalThis & { taxaiDb?: ReturnType<typeof connect> };
 
 export const db = () => (store.taxaiDb ??= connect());
+
+/** Whether the database refused a change because of this unique rule in contract.prisma. */
+export function breaksRule(error: unknown, name: string) {
+  const { sqlState, constraint } = (error ?? {}) as { sqlState?: string; constraint?: string };
+  return sqlState === "23505" && Boolean(constraint?.startsWith(`${name}_`)); // Prisma adds a hash to the name
+}

@@ -4,7 +4,7 @@ import { likelyPasswords, MAX_FILE_BYTES, readText } from "@/lib/documents";
 import { countDocuments, currentFiling, discardFiling } from "@/lib/filings";
 import { forUser, UserError } from "@/lib/http";
 import { getProfile } from "@/lib/profile";
-import { DOCUMENT_KINDS } from "@/lib/tax/fields";
+import { DOCUMENT_KINDS, type DocumentKind } from "@/lib/tax/fields";
 
 const MAX_DOCUMENTS = 12;
 
@@ -37,7 +37,7 @@ export const POST = (req: Request) =>
     ]);
     await db().orm.public.Document.create({
       userId,
-      kind,
+      kind: kind as DocumentKind,
       fileName: file.name.slice(0, 150),
       textEnc: encrypt(text, `${userId}:document`),
     });

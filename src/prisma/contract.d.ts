@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'da91794e5d46011d3d8e9b8471d364b811b52e68142f4a71f3e8223758b1b495'>;
+  StorageHashBase<'7c7f956196bc7a6a5ace78efb543fcdfb2ca1681b4aedab8a9f2beeed25cb729'>;
 export type ExecutionHash =
   ExecutionHashBase<'dd83e73c3902f4a07a63235ae1c9521650ea1d23b888333dc71217fcb145748a'>;
 export type ProfileHash =
@@ -290,7 +290,50 @@ type DefaultLiteralValue<CodecId extends string, Encoded> = CodecId extends keyo
   : Encoded;
 type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
 
-type FieldTypeOverrides = {};
+type FieldTypeOverrides = {
+  readonly public: {
+    readonly models: {
+      readonly Document: {
+        readonly kind: {
+          readonly output: 'form16' | 'ais' | 'form26as' | 'bank' | 'proof';
+          readonly input: 'form16' | 'ais' | 'form26as' | 'bank' | 'proof';
+        };
+      };
+      readonly Filing: {
+        readonly status: {
+          readonly output:
+            | 'reading'
+            | 'working'
+            | 'review_figures'
+            | 'choose_regime'
+            | 'approve_form'
+            | 'blocked'
+            | 'failed'
+            | 'submitted'
+            | 'discarded';
+          readonly input:
+            | 'reading'
+            | 'working'
+            | 'review_figures'
+            | 'choose_regime'
+            | 'approve_form'
+            | 'blocked'
+            | 'failed'
+            | 'submitted'
+            | 'discarded';
+        };
+      };
+      readonly Profile: {
+        readonly situations: {
+          readonly output:
+            'notResident' | 'rent' | 'capitalGains' | 'business' | 'foreign' | 'director';
+          readonly input:
+            'notResident' | 'rent' | 'capitalGains' | 'business' | 'foreign' | 'director';
+        };
+      };
+    };
+  };
+};
 export type FieldOutputTypes = FieldTypesFromDomain<
   ContractBase['domain']['namespaces'],
   CodecTypes,
@@ -307,7 +350,48 @@ export type FieldInputTypes = FieldTypesFromDomain<
   'input',
   ContractBase['storage']['namespaces']
 >;
-type ColumnTypeOverrides = {};
+type ColumnTypeOverrides = {
+  readonly public: {
+    readonly Document: {
+      readonly kind: {
+        readonly output: 'form16' | 'ais' | 'form26as' | 'bank' | 'proof';
+        readonly input: 'form16' | 'ais' | 'form26as' | 'bank' | 'proof';
+      };
+    };
+    readonly Filing: {
+      readonly status: {
+        readonly output:
+          | 'reading'
+          | 'working'
+          | 'review_figures'
+          | 'choose_regime'
+          | 'approve_form'
+          | 'blocked'
+          | 'failed'
+          | 'submitted'
+          | 'discarded';
+        readonly input:
+          | 'reading'
+          | 'working'
+          | 'review_figures'
+          | 'choose_regime'
+          | 'approve_form'
+          | 'blocked'
+          | 'failed'
+          | 'submitted'
+          | 'discarded';
+      };
+    };
+    readonly Profile: {
+      readonly situations: {
+        readonly output:
+          'notResident' | 'rent' | 'capitalGains' | 'business' | 'foreign' | 'director';
+        readonly input:
+          'notResident' | 'rent' | 'capitalGains' | 'business' | 'foreign' | 'director';
+      };
+    };
+  };
+};
 export type StorageColumnTypes = ColumnTypesFromStorage<
   ContractBase['storage'],
   CodecTypes,
@@ -359,7 +443,8 @@ export namespace Models {
     ackNumber: FieldOutputTypes['public']['PracticeSubmission']['ackNumber'];
     filingId: FieldOutputTypes['public']['PracticeSubmission']['filingId'];
     submittedAt: FieldOutputTypes['public']['PracticeSubmission']['submittedAt'];
-    readonly [RelationKeys]?: never;
+    filing: public_Filing;
+    readonly [RelationKeys]?: 'filing';
   };
   export type public_Profile = {
     addressEnc: FieldOutputTypes['public']['Profile']['addressEnc'];
@@ -598,6 +683,20 @@ type ContractBase = Omit<
               uniques: readonly [];
               indexes: readonly [
                 {
+                  readonly name: 'Filing_one_open_1f03fc36';
+                  readonly prefix: 'Filing_one_open';
+                  readonly columns: readonly ['userId'];
+                  readonly where: "status NOT IN ('submitted', 'discarded')";
+                  readonly unique: true;
+                },
+                {
+                  readonly name: 'Filing_one_submitted_fbb5ada4';
+                  readonly prefix: 'Filing_one_submitted';
+                  readonly columns: readonly ['userId', 'assessmentYear'];
+                  readonly where: "status = 'submitted'";
+                  readonly unique: true;
+                },
+                {
                   readonly name: 'Filing_userId_createdAt_idx_f726f04a';
                   readonly prefix: 'Filing_userId_createdAt_idx';
                   readonly columns: readonly ['userId', 'createdAt'];
@@ -645,7 +744,20 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['filingId'] };
               uniques: readonly [{ readonly columns: readonly ['ackNumber'] }];
               indexes: readonly [];
-              foreignKeys: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'PracticeSubmission';
+                    readonly columns: readonly ['filingId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Filing';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly Profile: {
               columns: {
@@ -762,6 +874,37 @@ type ContractBase = Omit<
               uniques: readonly [{ readonly columns: readonly ['email'] }];
               indexes: readonly [];
               foreignKeys: readonly [];
+            };
+          };
+          readonly valueSet: {
+            readonly DocumentKind: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['form16', 'ais', 'form26as', 'bank', 'proof'];
+            };
+            readonly FilingStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'reading',
+                'working',
+                'review_figures',
+                'choose_regime',
+                'approve_form',
+                'blocked',
+                'failed',
+                'submitted',
+                'discarded',
+              ];
+            };
+            readonly Situation: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'notResident',
+                'rent',
+                'capitalGains',
+                'business',
+                'foreign',
+                'director',
+              ];
             };
           };
         };
@@ -991,7 +1134,20 @@ type ContractBase = Omit<
                 };
               };
             };
-            readonly relations: Record<string, never>;
+            readonly relations: {
+              readonly filing: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Filing';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['filingId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
             readonly storage: {
               readonly table: 'PracticeSubmission';
               readonly namespaceId: 'public';
@@ -1113,6 +1269,71 @@ type ContractBase = Omit<
               };
             };
           };
+        };
+        readonly enum: {
+          readonly DocumentKind: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'form16'; readonly value: 'form16' },
+              { readonly name: 'ais'; readonly value: 'ais' },
+              { readonly name: 'form26as'; readonly value: 'form26as' },
+              { readonly name: 'bank'; readonly value: 'bank' },
+              { readonly name: 'proof'; readonly value: 'proof' },
+            ];
+          };
+          readonly FilingStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'reading'; readonly value: 'reading' },
+              { readonly name: 'working'; readonly value: 'working' },
+              { readonly name: 'review_figures'; readonly value: 'review_figures' },
+              { readonly name: 'choose_regime'; readonly value: 'choose_regime' },
+              { readonly name: 'approve_form'; readonly value: 'approve_form' },
+              { readonly name: 'blocked'; readonly value: 'blocked' },
+              { readonly name: 'failed'; readonly value: 'failed' },
+              { readonly name: 'submitted'; readonly value: 'submitted' },
+              { readonly name: 'discarded'; readonly value: 'discarded' },
+            ];
+          };
+          readonly Situation: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'notResident'; readonly value: 'notResident' },
+              { readonly name: 'rent'; readonly value: 'rent' },
+              { readonly name: 'capitalGains'; readonly value: 'capitalGains' },
+              { readonly name: 'business'; readonly value: 'business' },
+              { readonly name: 'foreign'; readonly value: 'foreign' },
+              { readonly name: 'director'; readonly value: 'director' },
+            ];
+          };
+        };
+        readonly enumMemberTypes?: {
+          readonly DocumentKind: readonly [
+            { readonly name: 'form16'; readonly value: 'form16' },
+            { readonly name: 'ais'; readonly value: 'ais' },
+            { readonly name: 'form26as'; readonly value: 'form26as' },
+            { readonly name: 'bank'; readonly value: 'bank' },
+            { readonly name: 'proof'; readonly value: 'proof' },
+          ];
+          readonly FilingStatus: readonly [
+            { readonly name: 'reading'; readonly value: 'reading' },
+            { readonly name: 'working'; readonly value: 'working' },
+            { readonly name: 'review_figures'; readonly value: 'review_figures' },
+            { readonly name: 'choose_regime'; readonly value: 'choose_regime' },
+            { readonly name: 'approve_form'; readonly value: 'approve_form' },
+            { readonly name: 'blocked'; readonly value: 'blocked' },
+            { readonly name: 'failed'; readonly value: 'failed' },
+            { readonly name: 'submitted'; readonly value: 'submitted' },
+            { readonly name: 'discarded'; readonly value: 'discarded' },
+          ];
+          readonly Situation: readonly [
+            { readonly name: 'notResident'; readonly value: 'notResident' },
+            { readonly name: 'rent'; readonly value: 'rent' },
+            { readonly name: 'capitalGains'; readonly value: 'capitalGains' },
+            { readonly name: 'business'; readonly value: 'business' },
+            { readonly name: 'foreign'; readonly value: 'foreign' },
+            { readonly name: 'director'; readonly value: 'director' },
+          ];
         };
       };
     };
