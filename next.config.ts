@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  output: process.env.BUILD_STANDALONE ? "standalone" : undefined, // for the Docker image
   serverExternalPackages: ["pg", "unpdf"],
   async headers() {
     return [

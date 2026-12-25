@@ -137,6 +137,7 @@ flowchart LR
 | Practice portal | `lib/portal.ts` |
 | API docs, written from the routes' own checks | `lib/openapi.ts` |
 | Limits on sign-ins, sign-ups and questions, in Redis when it's set up | `lib/ratelimit.ts`, `lib/redis.ts` |
+| Docker setup, with Postgres and Redis | `compose.yaml`, `Dockerfile` |
 | Tables, with Prisma 8 | `src/prisma/contract.prisma`, `lib/db.ts` |
 
 The tables:
@@ -195,6 +196,37 @@ You need Node.js 24 LTS or newer (22.18 or later in version 22 also works), a Ne
 database named `taxai` on the server in `DATABASE_URL`, and the tables in it. It never changes
 existing settings or the database that `DATABASE_URL` names.
 
+### Run it with Docker
+
+This needs only Docker Desktop: no Node.js and no Neon account.
+
+1. Copy `env.example` to `.env`. Add your `GROQ_API_KEY`, or set `DEMO_READER=true` to try the samples without one.
+2. `docker compose up --build`, then open http://localhost:3000
+
+```mermaid
+flowchart LR
+    you([Your browser]) -->|localhost:3000| app
+    subgraph web [web network]
+        app[app]
+    end
+    subgraph data [data network, closed to the outside]
+        db[(Postgres)]
+        redis[(Redis)]
+    end
+    app --> db
+    app --> redis
+    db -.- v1[/db-data volume/]
+    redis -.- v2[/redis-data volume/]
+```
+
+A `setup` container runs first. It adds missing secrets to `.env` and creates the tables, then stops. The database here
+is a new, empty one: the one in `DATABASE_URL` is not used or changed. Stop `npm run dev` first, because both use port
+3000.
+
+`docker compose down` stops everything and keeps the data. Adding `--volumes` deletes the data as well.
+
+### Good to know
+
 **Try it with the samples.** Upload the files in `samples/` and enter PAN `ABCPE1234F`. To try it without Groq, set
 `DEMO_READER=true`. On Groq's free plan, long documents take a few minutes to read, because it limits how much can be
 sent each minute.
@@ -206,8 +238,8 @@ July 2026. Leave it empty (`DEMO_FILING_DATE=`) to apply the rules for today's d
 client in Google Cloud.
 
 **Redis.** This is optional. Set `REDIS_URL` to keep one count of sign-ins, sign-ups and questions for every server, for
-example with a database from Upstash and its `rediss://` address. Without it, or while it can't be reached, each server
-counts by itself. The keys are hashed, so no email address is stored there.
+example with a database from Upstash and its `rediss://` address. Docker Compose brings its own. If it isn't set, or can't
+be reached, each server counts by itself. The keys are hashed, so no email address is stored there.
 
 ### See the API
 
@@ -220,7 +252,7 @@ describe it in `lib/openapi.ts`. `npm test` fails if one is missing.
 ### Checks on every pull request
 
 GitHub runs `.github/workflows/checks.yml`: a clean install, lint, types, tests and a production build. It needs no
-secrets. To make it a gate, protect `main` in the repository settings and require the check to pass before merging.
+secrets. It also starts the Docker Compose setup and creates an account in it. To make it a gate, protect `main` in the repository settings and require the check to pass before merging.
 
 ### Change the tables
 

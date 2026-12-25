@@ -1,0 +1,89 @@
+# The whole app on one computer: docker compose up --build, then http://localhost:3000
+# Settings come from .env. The database and Redis here are its own, so DATABASE_URL in .env isn't used.
+
+x-connections: &connections
+  DATABASE_URL: postgresql://taxai:taxai@db:5432/postgres
+  REDIS_URL: redis://redis:6379
+
+x-env-file: &env-file
+  type: bind
+  source: ./.env
+  target: /app/.env
+  bind:
+    create_host_path: false # stop if there is no .env yet, instead of making a folder with that name
+
+services:
+  app:
+    build:
+      context: .
+      target: app
+    command: node --env-file=.env server.js
+    environment: *connections
+    ports:
+      - 127.0.0.1:3000:3000
+    volumes:
+      - <<: *env-file
+        read_only: true
+    networks: [web, data]
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/openapi').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  # Runs once and stops: adds missing secrets to .env, then creates the database and its tables.
+  setup:
+    build:
+      context: .
+      target: source
+    command: npm run setup
+    environment: *connections
+    volumes:
+      - *env-file
+    networks: [data]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    environment: # only the services on the data network can reach it
+      POSTGRES_USER: taxai
+      POSTGRES_PASSWORD: taxai
+    volumes:
+      - db-data:/var/lib/postgresql
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "taxai"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  redis-data:
+
+networks:
+  web: # the app, reachable at localhost:3000
+  data: # the database and Redis: no way in from outside, and no way out
+    internal: true

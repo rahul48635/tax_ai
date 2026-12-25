@@ -39,3 +39,22 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  stack:
+    name: Docker Compose starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: cp env.example .env
+      - run: docker compose up --build --detach
+      - name: Open a page
+        run: curl --fail --silent --show-error --output /dev/null --retry 20 --retry-delay 3 --retry-all-errors http://localhost:3000/signin
+      - name: Create an account, which needs the database and Redis
+        run: |
+          curl --fail-with-body --silent --show-error http://localhost:3000/api/register \
+            --header "Content-Type: application/json" --data '{"email":"check@example.com","password":"a long password"}'
+      - if: failure()
+        run: docker compose logs
