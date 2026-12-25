@@ -1,51 +1,76 @@
+// use prisma-8
+
+// The features this project needs. PostgreSQL 15 and every later version has them.
+capabilities {
+  +postgres15
+  +postgresDriver
+}
 
 model User {
-  id        String     @id @default(cuid())
-  email     String     @unique
-  name      String?
-  pan       String?
-  documents Document[]
-  returns   Return[]
-  approvals Approval[]
+  id           String   @id @onCreate(uuid(7))
+  email        String   @unique
+  name         String?
+  // scrypt hash. Empty for accounts that only use Google.
+  passwordHash String?
+  createdAt    DateTime @default(now())
+}
+
+// Values whose names end in Enc are AES-256-GCM encrypted by lib/crypto.ts.
+model Profile {
+  userId         String   @id
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName       String
+  panEnc         String
+  dobEnc         String
+  addressEnc     String
+  bankAccountEnc String
+  ifsc           String
+  // Situations that ITR-1, or this version of the app, cannot handle.
+  situations     String[]
+  updatedAt      DateTime @onCreate(now()) @onUpdate(now())
 }
 
 model Document {
-  id        String   @id @default(cuid())
+  id        String   @id @onCreate(uuid(7))
   userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   kind      String
   fileName  String
-  data      Bytes    // AES-256-GCM ciphertext
-  iv        String   // hex
-  authTag   String   // hex
+  // Encrypted text of the document. The original file is not kept.
+  textEnc   String
   createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
 
-model Return {
-  id          String     @id @default(cuid())
-  userId      String
-  status      String     @default("draft")
-  income      Json
-  computation Json
-  ackNumber   String?
-  submittedAt DateTime?
-  createdAt   DateTime   @default(now())
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+model Filing {
+  id             String    @id @onCreate(uuid(7))
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
+  assessmentYear String
+  status         String
+  ackNumber      String?
+  submittedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @onCreate(now()) @onUpdate(now())
 
-  @@index([userId])
+  @@index([userId, createdAt])
 }
 
-model Approval {
-  id         String    @id @default(cuid())
-  userId     String
-  step       String
-  payload    Json
-  approved   Boolean?  // null = pending
-  createdAt  DateTime  @default(now())
-  resolvedAt DateTime?
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+model AuditEvent {
+  id        String   @id @onCreate(uuid(7))
+  filingId  String
+  filing    Filing   @relation(fields: [filingId], references: [id], onDelete: Cascade, index: false)
+  action    String
+  detail    String
+  createdAt DateTime @default(now())
 
-  @@index([userId, approved])
+  @@index([filingId, createdAt])
+}
+
+// The practice portal's own record. One row per filing, so a retry cannot file twice.
+model PracticeSubmission {
+  filingId    String   @id
+  ackNumber   String   @unique
+  submittedAt DateTime @default(now())
 }

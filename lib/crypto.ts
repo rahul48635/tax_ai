@@ -1,40 +1,63 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+  scrypt as scryptCb,
+  timingSafeEqual,
+} from "node:crypto";
+import { promisify } from "node:util";
+import { requireEnv } from "./env";
 
-export interface Encrypted {
-  data: Buffer;
-  iv: string;
-  authTag: string;
-}
+const scrypt = promisify(scryptCb) as (
+  password: string,
+  salt: Buffer,
+  length: number,
+) => Promise<Buffer>;
 
-/** ENCRYPTION_KEY must be 32 bytes as 64 hex chars (e.g. `openssl rand -hex 32`). */
-export function parseKey(hex: string | undefined): Buffer {
-  if (!hex || !/^[0-9a-fA-F]{64}$/.test(hex)) {
-    throw new Error("ENCRYPTION_KEY must be 64 hex characters (32 bytes)");
-  }
+function key(): Buffer {
+  const hex = requireEnv("ENCRYPTION_KEY");
+  if (!/^[0-9a-f]{64}$/i.test(hex))
+    throw new Error("ENCRYPTION_KEY must be 64 hex characters");
   return Buffer.from(hex, "hex");
 }
 
-export function encrypt(plain: Buffer, key: Buffer): Encrypted {
+/**
+ * AES-256-GCM. `context` names the owner and field (for example "user1:pan"), so a
+ * value copied into another row or column will not decrypt.
+ */
+export function encrypt(plain: string, context: string): string {
   const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
-  const data = Buffer.concat([cipher.update(plain), cipher.final()]);
-  return {
-    data,
-    iv: iv.toString("hex"),
-    authTag: cipher.getAuthTag().toString("hex"),
-  };
+  const cipher = createCipheriv("aes-256-gcm", key(), iv);
+  cipher.setAAD(Buffer.from(context));
+  const data = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), data]).toString("base64");
 }
 
-/** Throws if the key is wrong or the data was tampered with (GCM auth check). */
-export function decrypt(
-  enc: { data: Uint8Array; iv: string; authTag: string },
-  key: Buffer,
-): Buffer {
-  const decipher = createDecipheriv(
-    "aes-256-gcm",
-    key,
-    Buffer.from(enc.iv, "hex"),
-  );
-  decipher.setAuthTag(Buffer.from(enc.authTag, "hex"));
-  return Buffer.concat([decipher.update(enc.data), decipher.final()]);
+export function decrypt(value: string, context: string): string {
+  const raw = Buffer.from(value, "base64");
+  const decipher = createDecipheriv("aes-256-gcm", key(), raw.subarray(0, 12), {
+    authTagLength: 16,
+  });
+  decipher.setAAD(Buffer.from(context));
+  decipher.setAuthTag(raw.subarray(12, 28));
+  return decipher.update(raw.subarray(28), undefined, "utf8") + decipher.final("utf8");
 }
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16);
+  return `${salt.toString("hex")}:${(await scrypt(password, salt, 64)).toString("hex")}`;
+}
+
+const DUMMY_HASH = `${"00".repeat(16)}:${"00".repeat(64)}`;
+
+/** Does the same work when the account has no password, so timing reveals nothing. */
+export async function checkPassword(password: string, stored: string | null) {
+  const [salt, hash] = (stored ?? DUMMY_HASH).split(":");
+  const expected = Buffer.from(hash, "hex");
+  const actual = await scrypt(password, Buffer.from(salt, "hex"), 64);
+  return timingSafeEqual(actual, expected) && stored !== null;
+}
+
+export const fingerprint = (value: unknown) =>
+  createHash("sha256").update(JSON.stringify(value)).digest("hex");

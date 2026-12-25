@@ -1,26 +1,46 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  --color-desk: #dfe7ef;
+  --color-paper: #ffffff;
+  --color-ink: #1b2a5c;
+  --color-soft: #4f5d86;
+  --color-rule: #b7c5d8;
+  --color-stamp: #6a2fa0;
+  --color-marker: #fff08a;
+  --color-good: #0f6b49;
+  --color-bad: #a8233a;
+  --font-sans: "Anek Latin Variable", system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-desk);
+  color: var(--color-ink);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); line-height: 1.08; font-weight: 700; font-stretch: 88%; letter-spacing: -0.015em; text-wrap: balance; }
+h2 { font-size: 1.35rem; line-height: 1.2; font-weight: 650; }
+:focus-visible { outline: 3px solid var(--color-stamp); outline-offset: 2px; }
+
+@layer components {
+  .btn { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .5rem; padding: .5rem 1.15rem; border-radius: 3px; background: var(--color-ink); color: #fff; font-weight: 600; cursor: pointer; }
+  .btn:hover { background: #111c44; }
+  .btn:disabled { background: #7f8bab; cursor: not-allowed; }
+  .btn-quiet { background: transparent; color: var(--color-ink); box-shadow: inset 0 0 0 1.5px var(--color-ink); }
+  .btn-quiet:hover { background: #fff; }
+  .btn-quiet:disabled { background: transparent; color: #66739a; box-shadow: inset 0 0 0 1.5px #8f9bb8; }
+  .link { text-decoration: underline; text-underline-offset: 3px; font-weight: 550; cursor: pointer; }
+  .field { width: 100%; min-height: 2.75rem; padding: .45rem .7rem; background: #fff; border: 1.5px solid #6f7ea6; border-radius: 3px; }
+  .notice { padding: .75rem 1rem; border-left: 4px solid var(--color-ink); background: #fff; }
+  .notice-bad { border-color: var(--color-bad); color: var(--color-bad); }
+  .sheet { background: var(--color-paper); border: 1.5px solid var(--color-ink); }
+  .marked { background: var(--color-marker); }
+  /* The one flourish: an approval lands on the form like a rubber stamp. */
+  .stamp { display: inline-block; padding: .15rem .7rem .05rem; border: 3px solid currentColor; border-radius: 5px; color: var(--color-stamp); font-weight: 750; font-size: 1.05rem; line-height: 1.25; transform: rotate(-4deg); mix-blend-mode: multiply; text-align: center; }
+  .stamp small { display: block; font-size: .78rem; font-weight: 550; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stamp { animation: land .28s cubic-bezier(.3, 1.4, .6, 1) both; }
+  @keyframes land { from { transform: rotate(-9deg) scale(1.5); opacity: 0; } }
 }

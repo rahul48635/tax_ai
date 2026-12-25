@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaxAI in 3D</title>
+<!-- The scenes behind the pictures in the README. Open this file in a browser to turn them around. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/anek-latin@5.3.1/wdth.css">
+<style>
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr; background: #dfe7ef; color: #1b2a5c; font: 1.05rem/1.4 "Anek Latin Variable", system-ui, sans-serif; }
+  nav { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; padding: 1rem 1.25rem; }
+  button { padding: .3rem 0; border: 0; border-bottom: 3px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; }
+  button[aria-pressed="true"] { border-color: #6a2fa0; font-weight: 650; }
+  button:focus-visible { outline: 3px solid #6a2fa0; outline-offset: 3px; }
+  main { position: relative; min-height: 0; }
+  canvas { position: absolute; inset: 0; cursor: grab; }
+</style>
+<nav aria-label="Scenes"></nav>
+<main></main>
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
+
+// The app's own colours (app/globals.css), plus one for each tax regime.
+const DESK = "#dfe7ef", PAPER = "#ffffff", INK = "#1b2a5c", SOFT = "#4f5d86", RULE = "#b7c5d8", STAMP = "#6a2fa0", MARKER = "#fff08a", GOOD = "#0f6b49";
+const NEW = "#257de0", OLD = "#f47230";
+
+/* ---------- Time ---------- */
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const span = (t, from, to) => clamp((t - from) / (to - from));
+const ease = (x) => x * x * (3 - 2 * x);
+const go = (t, from, to) => ease(span(t, from, to));
+const mix = (a, b, x) => a + (b - a) * x;
+const TAU = Math.PI * 2;
+/** 1 while a stamp hovers, 0 at the moment it lands. */
+const lift = (t, at) => (t < at ? 1 - span(t, at - 0.32, at) ** 3 : go(t, at + 0.14, at + 0.6));
+
+/* ---------- Things to build with ---------- */
+const matte = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: 0.72, ...more });
+function solid(geometry, material) {
+  const mesh = new THREE.Mesh(geometry, typeof material === "string" ? matte(material) : material);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+const box = (w, h, d, color, r = 0.05) => solid(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.01, h / 2.01, d / 2.01)), color);
+const tube = (r1, r2, h, color, sides = 40) => solid(new THREE.CylinderGeometry(r1, r2, h, sides), color);
+function group(...children) {
+  const g = new THREE.Group();
+  g.add(...children);
+  return g;
+}
+const at = (object, x, y, z) => (object.position.set(x, y, z), object);
+
+/** A picture drawn with 100 "pixels" to one unit of the scene. It is drawn again only when `key` changes. */
+function print(w, h, draw, sharp = 2.4) {
+  const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(w * 100 * sharp), height: Math.round(h * 100 * sharp) });
+  const ctx = canvas.getContext("2d");
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  let last;
+  return {
+    map,
+    show(key = "") {
+      if (key === last) return;
+      last = key;
+      ctx.setTransform(sharp, 0, 0, sharp, 0, 0);
+      ctx.clearRect(0, 0, w * 100, h * 100);
+      draw(ctx, key, w * 100, h * 100);
+      map.needsUpdate = true;
+    },
+  };
+}
+function write(ctx, text, x, y, { size = 20, weight = 500, color = INK, align = "left", width = "normal" } = {}) {
+  ctx.fontStretch = width;
+  ctx.font = `${weight} ${size}px "Anek Latin Variable", system-ui, sans-serif`;
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.fillText(text, x, y);
+}
+function rule(ctx, y, w, color = INK, thick = 1.6, inset = 0) {
+  ctx.fillStyle = color;
+  ctx.fillRect(inset, y, w - inset * 2, thick);
+}
+/** A sheet of paper facing +z. */
+function sheet(w, h, draw, { thick = 0.03, color = PAPER, sharp } = {}) {
+  const page = print(w, h, (ctx, key, W, H) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, W, H);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = INK;
+    ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
+    draw(ctx, key, W, H);
+  }, sharp);
+  const edge = matte("#eef2f8"), face = matte("#ffffff", { map: page.map, emissive: "#ffffff", emissiveMap: page.map, emissiveIntensity: 0.16 });
+  const mesh = solid(new THREE.BoxGeometry(w, h, thick), [edge, edge, edge, edge, face, edge]);
+  mesh.show = page.show;
+  page.show();
+  return mesh;
+}
+/** Text on nothing, always turned to the camera by the scene that uses it. */
+function caption(w, h, draw, sharp) {
+  const page = print(w, h, draw, sharp);
+  page.show();
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: page.map, transparent: true, depthWrite: false }));
+  mesh.renderOrder = 2;
+  mesh.show = page.show;
+  return mesh;
+}
+/** The approval mark, the same as .stamp in the app. */
+function mark(ctx, x, y, title, note, scale = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.07);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = 0.92;
+  ctx.lineWidth = 3.4;
+  ctx.strokeStyle = STAMP;
+  ctx.beginPath();
+  ctx.roundRect(-92, -24, 184, 48, 6);
+  ctx.stroke();
+  write(ctx, title, 0, -1, { size: 21, weight: 750, color: STAMP, align: "center" });
+  write(ctx, note, 0, 16, { size: 15, weight: 550, color: STAMP, align: "center" });
+  ctx.restore();
+}
+/** A rubber stamp standing on y = 0. */
+function rubberStamp(w = 1.95, d = 0.62) {
+  const profile = [[0, 0], [0.2, 0], [0.15, 0.14], [0.12, 0.34], [0.16, 0.52], [0.27, 0.68], [0.3, 0.86], [0.24, 1.02], [0.12, 1.1], [0, 1.12]];
+  const handle = solid(new THREE.LatheGeometry(new THREE.SplineCurve(profile.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(40), 40), matte(INK, { roughness: 0.38 }));
+  return group(at(box(w, 0.18, d, STAMP, 0.03), 0, 0.09, 0), at(box(w + 0.06, 0.2, d + 0.06, INK, 0.06), 0, 0.27, 0), at(tube(0.24, 0.24, 0.07, PAPER), 0, 0.4, 0), at(handle, 0, 0.42, 0));
+}
+/** A round badge with a tick, facing +z. */
+function tick(r = 0.5, color = GOOD) {
+  const line = new THREE.CatmullRomCurve3([[-0.46, 0.02], [-0.14, -0.3], [0.48, 0.34]].map(([x, y]) => new THREE.Vector3(x * r, y * r, 0)), false, "catmullrom", 0);
+  const coin = tube(r, r, 0.16, color, 56);
+  coin.rotation.x = Math.PI / 2;
+  return group(coin, at(solid(new THREE.TubeGeometry(line, 24, r * 0.1, 10), PAPER), 0, 0, 0.1));
+}
+const money = (n) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+
+/* ---------- Scene 1: the form that waits for you ---------- */
+const LETTERS = [
+  [0, "M363 0V1218H719V0ZM44 980V1278H1038V980Z"],
+  [1082, "M617 0 627 246 619 254V573L616 607Q616 677 574 709Q533 741 431 741Q340 741 254 719Q169 696 92 667L120 934Q167 955 225 973Q283 991 352 1002Q421 1013 499 1013Q629 1013 717 983Q805 952 857 896Q909 841 933 763Q956 685 956 589V0ZM329 -23Q188 -23 116 53Q44 128 44 267V295Q44 443 131 512Q218 581 408 607L644 640L667 438L471 407Q416 399 394 380Q372 360 372 322V315Q372 279 394 257Q416 235 468 235Q509 235 539 246Q569 258 590 278Q610 297 621 321L669 203H615Q601 138 570 87Q540 36 482 7Q425 -23 329 -23Z"],
+  [2114, "M11 0 265 562V467L18 988H385L514 658H533L661 988H1028L782 467V562L1035 0H668L533 344H514L378 0Z"],
+  [3159, "M15 0 341 1278H872L1194 0H837L618 1043H595L372 0ZM334 278V548H873V278Z"],
+  [4368, "M455 0H99V1278H455Z"],
+];
+function letters(width) {
+  const scale = width / 4923;
+  return LETTERS.map(([x, d]) => {
+    const [path] = new SVGLoader().parse(`<svg><path d="${d}"/></svg>`).paths;
+    const geometry = new THREE.ExtrudeGeometry(path.toShapes(), { depth: 420, curveSegments: 10, bevelSize: 14, bevelThickness: 18, bevelSegments: 3 });
+    geometry.scale(scale, scale, scale);
+    const mesh = solid(geometry, matte(INK, { roughness: 0.42 }));
+    mesh.position.x = x * scale;
+    return mesh;
+  });
+}
+
+function hero() {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(26, 1, 1, 60);
+  camera.position.set(0.2, 4.5, 15.2);
+  const target = new THREE.Vector3(0.15, 2.5, 0);
+  const STAMPS = [2.5, 5.5, 8.6];
+  const LENGTH = 12;
+
+  // The name, and a sign that turns to say what is happening.
+  const name = letters(5.3);
+  const word = at(group(...name), -4.95, 1.34, 0.55);
+  const plinth = at(box(5.7, 1.3, 1.5, "#c6d3e4", 0.06), -2.27, 0.67, 0.6);
+  const turn = new THREE.Group();
+  const sayings = ["It reads your documents", "It compares both regimes", "It fills in your ITR-1"];
+  const sign = at(new THREE.Group(), -2.27, 0.66, 1.62);
+  sayings.forEach((text, i) => {
+    const side = group(at(sheet(5.36, 1, (ctx, _, W) => write(ctx, text, W / 2, 65, { size: 46, weight: 650, align: "center" })), 0, 0, 0.29));
+    side.rotation.x = (i * TAU) / 3;
+    turn.add(side);
+  });
+  sign.add(turn);
+
+  // The documents it reads from.
+  const papers = [["Form 16", 0], ["AIS", 1], ["Form 26AS", 2]].map(([title, i]) => {
+    const doc = sheet(1.42, 1.86, (ctx, _, W) => {
+      write(ctx, title, 12, 32, { size: 25, weight: 700 });
+      rule(ctx, 44, W, INK, 1.6, 12);
+      [62, 78, 94, 130, 146, 162].forEach((y, n) => { ctx.fillStyle = RULE; ctx.fillRect(12, y, [104, 88, 112, 96, 112, 70][n], 6); });
+      ctx.fillStyle = MARKER;
+      ctx.fillRect(8, 104, W - 16, 19);
+      ctx.fillStyle = INK;
+      ctx.fillRect(12, 110, 48, 6);
+      ctx.fillRect(84, 110, 44, 6);
+    });
+    doc.home = new THREE.Vector3(-4.55 + i * 2.02, 4.33 + [0, 0.2, 0.02][i], -0.4);
+    return doc;
+  });
+
+  // The form, on a clipboard. The pad below it is the next blank one.
+  const W = 3.9, H = 5.05;
+  const rows = [[110, "Gross salary", 1450000], [139, "Interest and dividends", 33500], [262, "New regime tax", 85570], [291, "Old regime tax", 140310], [413, "Tax already deducted", 86200], [442, "Refund due", 630]];
+  const marks = [[282, 176, "Figures approved", "by you"], [282, 328, "New regime", "chosen by you"], [282, 477, "Form approved", "by you"]];
+  function drawForm(ctx, key) {
+    const [filled, stamped] = key ? key.split("|").map((s) => s.split(",").map(Number)) : [[], [0]];
+    write(ctx, "Your ITR-1, 2026-27", 18, 41, { size: 28, weight: 700, width: "semi-condensed" });
+    for (const y of [57, 209, 361]) rule(ctx, y, 390);
+    [["Income", 84], ["Old or new regime", 236], ["Final form", 388]].forEach(([title, y]) => write(ctx, title, 18, y, { size: 21, weight: 650 }));
+    rows.forEach(([y, label, amount], i) => {
+      const part = filled[i] ?? 0, waiting = Math.floor(i / 2) >= stamped[0];
+      if (part > 0 && waiting) { ctx.fillStyle = MARKER; ctx.fillRect(262, y - 20, 112, 26); }
+      write(ctx, label, 18, y, { size: 20, weight: 480, color: SOFT });
+      if (part > 0) write(ctx, money(amount * part), 370, y, { size: 21, weight: 650, align: "right" });
+      if (i % 2 === 0) rule(ctx, y + 8, 390, RULE, 1.2, 18);
+    });
+    marks.slice(0, stamped[0]).forEach((m) => mark(ctx, ...m));
+  }
+  const form = at(sheet(W, H, drawForm), 0, 0, 0.13);
+  const blank = at(sheet(W, H, drawForm), 0, 0, 0.1);
+  const clip = group(box(1.6, 0.32, 0.22, "#93a2c4", 0.07), at(box(0.8, 0.3, 0.12, "#93a2c4", 0.06), 0, 0.2, 0));
+  const board = at(group(box(W + 0.34, H + 0.5, 0.16, INK, 0.08), form, blank, at(clip, 0, H / 2 + 0.1, 0.2)), 3.75, 2.82, 0.2);
+  board.rotation.set(-0.2, -0.2, 0, "YXZ");
+  const tool = rubberStamp();
+  const arm = group(tool);
+  tool.rotation.x = Math.PI / 2;
+  board.add(arm);
+  const onForm = (x, y, z) => new THREE.Vector3((x - W * 50) / 100, (H * 50 - y) / 100, z);
+  const badge = at(tick(0.52), -1.92, -2.45, 0.3);
+  board.add(badge);
+
+  // Figures travel from a document to their line on the form.
+  const flights = [[0, 0, 0.35], [1, 1, 0.95], [2, 4, 6.4]].map(([doc, row, start]) => {
+    const strip = sheet(1.12, 0.27, (ctx, _, w) => { write(ctx, money(rows[row][2]), w / 2, 21, { size: 21, weight: 650, align: "center" }); }, { color: MARKER });
+    return { strip, doc, row, start, end: start + 1.05 };
+  });
+  scene.add(word, plinth, sign, ...papers, board, ...flights.map((f) => f.strip));
+
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  function update(t) {
+    const hits = STAMPS.filter((s) => t >= s).length;
+    const leaving = go(t, 10.9, 11.6);
+    name.forEach((letter, i) => {
+      const since = Math.min(...STAMPS.map((s) => (t - s - i * 0.035 >= 0 ? t - s - i * 0.035 : 9)));
+      letter.position.y = since < 0.42 ? Math.sin((since / 0.42) * Math.PI) * 0.2 : 0;
+    });
+    turn.rotation.x = -(TAU / 3) * (go(t, 3.05, 3.6) + go(t, 6.05, 6.6) + go(t, 10.95, 11.5));
+    papers.forEach((doc, i) => {
+      const nod = Math.sin(span(t, flights[i].start - 0.1, flights[i].start + 0.7) * Math.PI);
+      doc.position.copy(doc.home).y += nod * 0.16;
+      doc.rotation.set(-0.08 - nod * 0.12, 0.22 - i * 0.08, [0.05, -0.04, 0.05][i]);
+      doc.updateMatrixWorld(true);
+    });
+
+    const parts = rows.map((_, i) => {
+      const flight = flights.find((f) => f.row === i);
+      if (flight) return t >= flight.end ? 1 : 0;
+      return i === 2 ? Math.round(go(t, 3.4, 4.3) * 25) / 25 : i === 3 ? Math.round(go(t, 3.7, 4.6) * 25) / 25 : Math.round(go(t, 7.5, 7.95) * 12) / 12;
+    });
+    form.show(`${parts}|${hits}`);
+    form.position.set(leaving * 0.5, leaving ** 2 * 6.5, 0.13 + Math.sin(leaving * Math.PI) * 1.4);
+    form.rotation.x = -leaving * 0.8;
+    form.visible = leaving < 1;
+
+    // The stamp waits above the next place that needs a yes.
+    const next = Math.min(2, STAMPS.filter((s) => t > s + 0.6).length);
+    const travel = next ? go(t, STAMPS[next - 1] + 0.6, STAMPS[next - 1] + 1.3) : 1;
+    const [x0, y0] = marks[Math.max(0, next - 1)], [x1, y1] = marks[next];
+    const high = Math.min(...STAMPS.map((s) => lift(t, s)));
+    const away = Math.max(1 - go(t, 1.35, 2.05), go(t, 9.05, 9.7));
+    arm.position.copy(onForm(mix(x0, x1, travel), mix(y0, y1, travel), 0.16 + high * 0.75 + away * 2.4));
+    arm.position.x += away * 3.6;
+    arm.position.y += away * 1.2;
+    tool.rotation.set(Math.PI / 2 - high * 0.85, 0, high * 0.1);
+    arm.rotation.z = 0.07;
+    const pop = go(t, 9.5, 9.8) * (1 - go(t, 10.75, 11));
+    badge.scale.setScalar(Math.max(0.001, pop * (1 + 0.25 * Math.sin(span(t, 9.5, 10) * Math.PI))));
+    badge.rotation.y = (1 - go(t, 9.5, 10.1)) * 2.6;
+
+    board.updateMatrixWorld(true);
+    for (const { strip, doc, row, start, end } of flights) {
+      const p = go(t, start, end);
+      strip.visible = p > 0 && p < 1;
+      papers[doc].localToWorld(a.set(0, -0.2, 0.05));
+      board.localToWorld(b.copy(onForm(318, rows[row][0] - 7, 0.17)));
+      strip.position.lerpVectors(a, b, p);
+      strip.position.y += Math.sin(p * Math.PI) * 0.55;
+      strip.position.z += Math.sin(p * Math.PI) * 2.4;
+      strip.quaternion.slerpQuaternions(papers[doc].getWorldQuaternion(qa), board.getWorldQuaternion(qb), p);
+      strip.rotateX(Math.sin(p * Math.PI) * 0.5);
+      strip.scale.setScalar(1 + Math.sin(p * Math.PI) * 0.35);
+    }
+  }
+  return { scene, camera, target, update, length: LENGTH };
+}
+
+/* ---------- Scene 2: nine steps, three stops ---------- */
+function stops() {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(23, 1, 1, 80);
+  camera.position.set(-2.3, 18, 21);
+  const target = new THREE.Vector3(0.42, 0.2, 0.85);
+  const LENGTH = 15, R = 4.25;
+  const STEPS = [
+    [-4.3, -R, "Read documents"], [0, -R, "Match figures"], [4.3, -R, "You approve the figures", 1],
+    [4.3, 0, "Check ITR-1 fits"], [0, 0, "Compare regimes"], [-4.3, 0, "You choose the regime", 1],
+    [-4.3, R, "Fill in the form"], [0, R, "You approve the form", 1], [4.3, R, "Submit for practice"],
+  ];
+  const TOP = 0.36;
+  const link = (x, z, w, d) => scene.add(at(box(w, 0.14, d, "#f3f6fa", 0.03), x, 0.07, z));
+  for (const z of [-R, 0, R]) for (const x of [-2.15, 2.15]) link(x, z, 1.3, 0.8);
+  link(4.3, -R / 2, 0.8, 2.6);
+  link(-4.3, R / 2, 0.8, 2.6);
+  const tiles = STEPS.map(([x, z, title, stop], i) => {
+    const slab = at(box(3.5, TOP, 2.35, stop ? STAMP : PAPER, 0.08), 0, TOP / 2, 0);
+    const label = at(sheet(3.5, 0.62, (ctx, _, W, H) => {
+      if (stop) { ctx.fillStyle = STAMP; ctx.fillRect(0, 0, W, H); }
+      write(ctx, String(i + 1), 14, 43, { size: 34, weight: 750, color: stop ? PAPER : STAMP });
+      write(ctx, title, 42, 42, { size: stop ? 29 : 31, weight: 650, color: stop ? PAPER : INK, width: "semi-condensed" });
+    }), 0, 0.27, 1.38);
+    label.rotation.x = -0.72;
+    const tile = at(group(slab, label), x, 0, z);
+    scene.add(tile);
+    return tile;
+  });
+
+  // 1. A magnifier over a pile of documents
+  const pile = [0, 1, 2].map((n) => {
+    const page = sheet(1, 1.3, (ctx, _, W) => { ctx.fillStyle = RULE; for (let y = 22; y < 120; y += 17) ctx.fillRect(12, y, W - 24 - (y % 3) * 12, 6); ctx.fillStyle = MARKER; ctx.fillRect(8, 70, W - 16, 14); });
+    page.rotation.set(-Math.PI / 2, 0, 0.3 - n * 0.26);
+    return at(page, -0.85 + n * 0.06, TOP + 0.03 + n * 0.05, -0.15);
+  });
+  const ring = solid(new THREE.TorusGeometry(0.42, 0.065, 14, 48), INK), grip = at(tube(0.07, 0.07, 0.75, INK), 0.62, 0, 0);
+  grip.rotation.z = Math.PI / 2;
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.4, 40), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.35 }));
+  const glass = group(ring, grip, lens);
+  glass.rotation.set(-1.15, 0, -0.6);
+  tiles[0].add(...pile, glass);
+
+  // 2. The same figure in two documents
+  const pair = [-1.25, 0.05].map((x) => at(sheet(0.95, 1.2, (ctx, _, W) => { ctx.fillStyle = RULE; [18, 34, 82, 98].forEach((y) => ctx.fillRect(12, y, W - 34, 6)); ctx.fillStyle = MARKER; ctx.fillRect(8, 50, W - 16, 20); ctx.fillStyle = INK; ctx.fillRect(16, 57, 44, 6); }), x, TOP + 0.64, -0.55));
+  pair.forEach((p) => (p.rotation.x = -0.25));
+  const bridge = at(box(0.5, 0.14, 0.1, "#f5dc4e", 0.03), -0.6, TOP + 0.66, -0.52);
+  const same = at(tick(0.3), -0.6, TOP + 1.12, -0.38);
+  same.rotation.x = -0.4;
+  tiles[1].add(...pair, bridge, same);
+
+  // 4. Does ITR-1 fit?
+  const fits = at(sheet(1.25, 1.22, (ctx, _, W) => { write(ctx, "ITR-1", W / 2, 48, { size: 36, weight: 750, align: "center" }); rule(ctx, 62, W, INK, 2, 14); ctx.fillStyle = RULE; [78, 94, 110].forEach((y) => ctx.fillRect(16, y, W - 50, 6)); }), -1, TOP + 0.62, -0.2);
+  fits.rotation.x = -0.25;
+  const yes = at(tick(0.34), -0.38, TOP + 0.4, 0.1);
+  yes.rotation.x = -0.4;
+  tiles[3].add(fits, yes);
+
+  // 5. The heavier tax sinks
+  const beam = new THREE.Group();
+  beam.add(box(2, 0.09, 0.12, INK, 0.03));
+  const pans = [[-0.95, NEW, "New", 0.42], [0.95, OLD, "Old", 0.6]].map(([x, color, text, size]) => {
+    const load = sheet(size, size, (ctx, _, W) => { ctx.fillStyle = color; ctx.fillRect(0, 0, W, W); write(ctx, text, W / 2, W / 2 + 8, { size: 21, weight: 750, color: PAPER, align: "center" }); }, { thick: size });
+    load.material = load.material.map((m, k) => (k === 4 ? m : matte(color)));
+    const pan = at(group(at(tube(0.4, 0.34, 0.07, "#93a2c4"), 0, -0.62, 0), at(tube(0.018, 0.018, 0.62, INK, 8), 0, -0.3, -0.25), at(load, 0, -0.58 + size / 2, 0.02)), x, 0, 0);
+    beam.add(pan);
+    return pan;
+  });
+  const scale = at(group(at(tube(0.06, 0.09, 1.25, INK), 0, 0.62, 0), at(tube(0.42, 0.48, 0.1, INK), 0, 0.05, 0), at(beam, 0, 1.25, 0.12)), -0.55, TOP, -0.5);
+  tiles[4].add(scale);
+
+  // 7. The form writes itself
+  const writing = at(sheet(1.25, 1.5, (ctx, key, W) => { write(ctx, "ITR-1", 14, 32, { size: 24, weight: 750 }); rule(ctx, 42, W, INK, 2, 12); for (let n = 0; n < 5; n++) { const part = clamp(Number(key) - n); ctx.fillStyle = SOFT; ctx.fillRect(14, 58 + n * 17, (W - 28) * part, 6); } }), -0.85, TOP + 0.76, -0.45);
+  writing.rotation.x = -0.25;
+  const nib = solid(new THREE.ConeGeometry(0.07, 0.2, 20), INK), barrel = at(tube(0.075, 0.075, 0.8, STAMP), 0, -0.5, 0);
+  const pen = group(nib, barrel);
+  tiles[6].add(writing, pen);
+
+  // 9. The practice portal
+  const post = at(group(at(box(1.35, 1.1, 0.95, INK, 0.16), 0, 0.55, 0), at(box(0.95, 0.09, 0.06, "#0e1738", 0.02), 0, 0.78, 0.47)), -0.75, TOP, -0.3);
+  const receipt = at(sheet(0.86, 0.95, (ctx, _, W) => { write(ctx, "Receipt", W / 2, 28, { size: 21, weight: 750, align: "center" }); ctx.fillStyle = RULE; [42, 56].forEach((y) => ctx.fillRect(14, y, W - 28, 6)); }), -0.75, TOP + 0.7, -0.35);
+  const done = at(tick(0.32), -0.12, TOP + 1.65, -0.1);
+  done.rotation.x = -0.3;
+  tiles[8].add(post, receipt, done);
+
+  // The three stops: a stamp, and posts that sink only after it lands
+  const stamps = [2, 5, 7].map((i) => { const s = rubberStamp(1.7, 1.05); s.scale.setScalar(0.8); tiles[i].add(s); return s; });
+  const barriers = [[4.3, 2.4 - R, 0], [-4.3, 2.4, 0], [2.15, R, Math.PI / 2]].map(([x, z, turn]) => {
+    const posts = [-0.28, 0, 0.28].map((side) => at(group(at(tube(0.11, 0.11, 0.62, STAMP), 0, 0.31, 0), at(tube(0.115, 0.115, 0.14, PAPER), 0, 0.42, 0)), side, 0.12, 0));
+    const row = at(group(...posts), x, 0, z);
+    row.rotation.y = turn;
+    scene.add(row);
+    return row;
+  });
+
+  // The return itself, moving from step to step
+  const folder = sheet(1.02, 1.3, (ctx, key, W, H) => {
+    const [lines, seals] = key ? key.split(",").map(Number) : [0, 0];
+    write(ctx, "Your return", W / 2, 25, { size: 17, weight: 700, align: "center" });
+    rule(ctx, 34, W, INK, 2, 10);
+    for (let n = 0; n < lines; n++) { ctx.fillStyle = seals ? SOFT : MARKER; ctx.fillRect(12, 44 + n * 14, W - 24, 8); }
+    for (let n = 0; n < seals; n++) { ctx.save(); ctx.translate(20 + n * 31, H - 26); ctx.rotate(-0.12); ctx.strokeStyle = STAMP; ctx.lineWidth = 4; ctx.strokeRect(-11, -12, 23, 23); ctx.fillStyle = STAMP; ctx.fillRect(-5, -6, 11, 11); ctx.restore(); }
+  }, { thick: 0.07 });
+  scene.add(folder);
+
+  // When it lands on each step, and when it leaves
+  const VISITS = [[0.3, 1.6], [2.1, 3.1], [3.6, 5.1], [5.7, 6.5], [7.0, 8.0], [8.5, 9.9], [10.4, 11.3], [11.8, 13.1], [13.6, 14.1]];
+  const HITS = [4.35, 9.2, 12.4];
+  const spot = (i) => new THREE.Vector3(STEPS[i][0] + (STEPS[i][3] ? 0 : 0.95), TOP + 0.05, STEPS[i][1] + (STEPS[i][3] ? -0.05 : 0.15));
+  const pose = new THREE.Vector3();
+  function update(t) {
+    let step = 0;
+    while (step < 8 && t >= VISITS[step][1]) step++;
+    const hop = step && t < VISITS[step][0] ? go(t, VISITS[step - 1][1], VISITS[step][0]) : 1;
+    pose.lerpVectors(spot(Math.max(0, step - 1)), spot(step), step ? hop : 1);
+    const inside = go(t, 13.75, 14.1);
+    folder.position.copy(pose);
+    folder.position.y += Math.sin(hop * Math.PI) * 1.15 + (1 - go(t, 0, 0.3)) * 3 + Math.sin(inside * Math.PI) * 1.6;
+    folder.position.x -= inside * 1.7;
+    folder.position.z -= inside * 0.35;
+    folder.rotation.set(-Math.PI / 2 + Math.sin(hop * Math.PI) * 0.35, 0, 0);
+    folder.scale.setScalar(Math.max(0.001, (1 - inside) * go(t, 0, 0.25)));
+    const seals = HITS.filter((h) => t >= h).length;
+    folder.show(`${t < 1 ? 0 : t < 1.4 ? 2 : t < 10.8 ? 3 : 4},${seals}`);
+
+    const look = go(t, 0.3, 0.6) * (1 - go(t, 1.5, 1.9));
+    glass.position.set(-0.75 + Math.sin(span(t, 0.4, 1.7) * TAU) * 0.3, TOP + 0.55 + (1 - look) * 0.25, -0.1 + Math.cos(span(t, 0.4, 1.7) * TAU) * 0.25);
+    const joined = go(t, 2.2, 2.6) * (1 - go(t, 14.3, 14.8)), matched = go(t, 2.6, 2.85) * (1 - go(t, 14.3, 14.8));
+    bridge.scale.x = Math.max(0.001, joined);
+    same.scale.setScalar(Math.max(0.001, matched));
+    yes.scale.setScalar(Math.max(0.001, go(t, 5.9, 6.2) * (1 - go(t, 14.3, 14.8))));
+    beam.rotation.z = -0.2 * go(t, 7.05, 7.5) * (1 - go(t, 14.3, 14.8)) + Math.sin(span(t, 7.05, 8.4) * 22) * 0.05 * (1 - span(t, 7.05, 8.4)) * (t > 7.05 ? 1 : 0);
+    pans.forEach((p) => (p.rotation.z = -beam.rotation.z));
+    const lines = go(t, 10.45, 11.25) * 5 * (t < 14.5 ? 1 : 0);
+    writing.show((Math.round(lines * 10) / 10).toFixed(1));
+    const n = Math.min(4, Math.floor(lines)), nibAt = t > 10.45 && t < 11.3 ? 1 : 0;
+    pen.position.set(-0.85 - 0.48 + (nibAt ? (lines - n) * 0.96 : 0.96), TOP + 0.74 + 0.16 - (nibAt ? n : 4) * 0.165, -0.28 + (nibAt ? 0 : 0.12));
+    pen.rotation.set(2.5, 0, -0.5);
+
+    stamps.forEach((s, k) => {
+      const ready = go(t, VISITS[[2, 5, 7][k]][0] - 0.1, VISITS[[2, 5, 7][k]][0] + 0.2);
+      const l = lift(t, HITS[k]);
+      // Each stamp rests at the back of its tile until the return arrives.
+      const home = 1 - ready * (1 - go(t, HITS[k] + 0.6, HITS[k] + 1));
+      s.position.set(-1.0 * home, TOP + 0.09 * (1 - home) + l * 0.85 * (1 - home), mix(-0.05, -0.62, home));
+      s.rotation.set(l * 0.12 * (1 - home), 0, l * 0.1 * (1 - home));
+      barriers[k].scale.y = Math.max(0.001, 1 - go(t, HITS[k] + 0.2, HITS[k] + 0.55) * (1 - go(t, 14.3, 14.8)));
+    });
+    const out = go(t, 14.05, 14.35) * (1 - go(t, 14.75, 15));
+    receipt.position.y = TOP + 0.55 + out * 0.85;
+    done.scale.setScalar(Math.max(0.001, out));
+  }
+  return { scene, camera, target, update, length: LENGTH, reach: 10 };
+}
+
+/* ---------- Scene 3: how much the right regime saves ---------- */
+// Old regime tax minus new regime tax, in rupees, from lib/tax/calculate.ts.
+// Rows: salary of 8, 10 ... 26 lakh. Columns: 0 to 8 lakh of deductions claimed in the old regime.
+const GAP = [
+  [65000, 44200, 23400, 0, 0, 0, 0, 0, 0],
+  [106600, 85800, 65000, 44200, 23400, 0, 0, 0, 0],
+  [163800, 132600, 106600, 85800, 65000, 44200, 23400, 0, 0],
+  [144300, 113100, 81900, 50700, 24700, 3900, -16900, -37700, -58500],
+  [175500, 144300, 113100, 81900, 50700, 19500, -6500, -27300, -48100],
+  [200200, 169000, 137800, 106600, 75400, 44200, 13000, -18200, -44200],
+  [221000, 189800, 158600, 127400, 96200, 65000, 33800, 2600, -28600],
+  [235300, 204100, 172900, 141700, 110500, 79300, 48100, 16900, -14300],
+  [245700, 214500, 183300, 152100, 120900, 89700, 58500, 27300, -3900],
+  [249600, 218400, 187200, 156000, 124800, 93600, 62400, 31200, 0],
+];
+function regimes() {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(23, 1, 1, 80);
+  const target = new THREE.Vector3(-0.3, 1.75, 0.35);
+  const LENGTH = 8, CELL = 0.92, X0 = -4.5 * CELL, Z0 = -4 * CELL;
+  scene.add(at(box(10.9 * CELL, 0.24, 9.9 * CELL, PAPER, 0.05), 0, -0.12, 0));
+  const flat = (w, h, draw) => { const c = caption(w, h, draw); c.rotation.x = -Math.PI / 2; return c; };
+  const ticks = flat(10 * CELL, 0.5, (ctx) => GAP.forEach((_, i) => write(ctx, `₹${8 + i * 2}L`, (i + 0.5) * CELL * 100, 34, { size: 27, weight: 600, align: "center" })));
+  scene.add(at(ticks, 0, 0.13, Z0 + 8.95 * CELL));
+  const side = flat(9 * CELL, 0.5, (ctx) => GAP[0].forEach((_, j) => write(ctx, `₹${j}L`, (j + 0.5) * CELL * 100, 34, { size: 27, weight: 600, align: "center" })));
+  side.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+  scene.add(at(side, X0 - 0.82 * CELL, 0.13, 0));
+  const front = flat(10 * CELL, 0.62, (ctx, _, W) => write(ctx, "Salary", W / 2, 44, { size: 40, weight: 700, align: "center" }));
+  scene.add(at(front, 0, -0.23, Z0 + 9.95 * CELL));
+  const left = flat(9 * CELL, 0.62, (ctx, _, W) => write(ctx, "Deductions in the old regime", W / 2, 44, { size: 40, weight: 700, align: "center" }));
+  left.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+  scene.add(at(left, X0 - 1.75 * CELL, -0.23, 0));
+  const bars = GAP.flatMap((row, i) => row.map((gap, j) => {
+    const height = Math.max(0.035, (Math.abs(gap) / 250000) * 3.7);
+    const bar = box(CELL * 0.8, height, CELL * 0.8, gap > 0 ? NEW : gap < 0 ? OLD : "#d3dce8", 0.03);
+    bar.position.set(X0 + i * CELL, height / 2, Z0 + j * CELL);
+    return { bar, height, delay: (i + (8 - j)) * 0.055 };
+  }));
+  scene.add(...bars.map((b) => b.bar));
+  const note = (w, title, text, color) => caption(w, 1.02, (ctx, _, W, H) => {
+    ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
+    ctx.fillStyle = color; ctx.fillRect(14, 18, 26, 26);
+    write(ctx, title, 50, 42, { size: 33, weight: 750 });
+    write(ctx, text, 14, 82, { size: 29, weight: 500, color: SOFT });
+  });
+  const wins = note(4.35, "New regime is cheaper", "by up to ₹2.5 lakh", NEW), loses = note(4.35, "Old regime is cheaper", "only with high deductions", OLD);
+  // The legend stays in the corner while the graph turns.
+  scene.add(camera);
+  [wins, loses].forEach((card, i) => { card.scale.setScalar(0.5); camera.add(at(card, -1.72 + i * 2.3, 1.73, -10)); });
+  function move(t) {
+    const yaw = -0.52 + Math.sin((t / LENGTH) * TAU - 0.6) * 0.2;
+    camera.position.set(target.x + Math.sin(yaw) * 25.6, 18.2, target.z + Math.cos(yaw) * 25.6);
+  }
+  function update(t) {
+    for (const { bar, height, delay } of bars) {
+      const up = go(t, 0.15 + delay, 0.85 + delay) * (1 - go(t, 7.1 + delay * 0.35, 7.5 + delay * 0.35));
+      bar.scale.y = Math.max(0.02, up);
+      bar.position.y = (height * bar.scale.y) / 2;
+    }
+  }
+  return { scene, camera, target, move, update, length: LENGTH, floor: -0.24 };
+}
+
+/* ---------- Scene 4: what is inside ---------- */
+function inside() {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(22, 1, 1, 90);
+  camera.position.set(10.1, 13.9, 30.6);
+  const target = new THREE.Vector3(-0.35, 5.15, 0);
+  const LENGTH = 11;
+  const W = 6.6, D = 4.3;
+  const screen = (text) => sheet(1.36, 0.98, (ctx, _, w) => { ctx.fillStyle = INK; ctx.fillRect(0, 0, w, 22); write(ctx, text, w / 2, 56, { size: 24, weight: 700, align: "center" }); ctx.fillStyle = RULE; ctx.fillRect(16, 72, w - 32, 7); });
+  const plate = (text, w, h = 0.62, d = 0.7, color = PAPER, ink = INK) => { const p = sheet(w, h, (ctx, _, x, y) => { ctx.fillStyle = color; ctx.fillRect(0, 0, x, y); write(ctx, text, x / 2, y / 2 + 10, { size: 29, weight: 700, color: ink, align: "center" }); }, { thick: d }); p.material = p.material.map((m, k) => (k === 4 ? m : matte(color))); return p; };
+
+  const pages = ["Documents", "Figures", "Regime", "Final form"].map((text, i) => { const s = at(screen(text), -2.35 + i * 1.57, 0.6, -0.5 + (i % 2) * 0.75); s.rotation.x = -0.12; return s; });
+  const lock = group(at(box(0.95, 0.75, 0.42, INK, 0.1), 0, 0.38, 0), at(solid(new THREE.TorusGeometry(0.3, 0.085, 14, 32, Math.PI), "#93a2c4"), 0, 0.72, 0), at(tube(0.1, 0.1, 0.46, PAPER), 0, 0.4, 0));
+  lock.children[2].rotation.x = Math.PI / 2;
+  const hidden = sheet(1.35, 1.15, (ctx, _, w) => { ctx.fillStyle = INK; ctx.fillRect(14, 18, 92, 15); ctx.fillRect(14, 43, 70, 15); ctx.fillStyle = MARKER; ctx.fillRect(10, 69, w - 20, 26); write(ctx, "₹14,50,000", 16, 89, { size: 22, weight: 700 }); });
+  hidden.rotation.x = -0.12;
+  const checks = [at(lock, -1.9, 0, 0.2), at(hidden, 0.05, 0.62, 0), at(plate("Rate limits", 1.9), 2.0, 0.31, 0.3)];
+  const bead = (i) => new THREE.Vector3(-2.75 + i * 0.6875, 0.2, 1.25 - Math.sin((i / 8) * Math.PI) * 0.35);
+  const thread = solid(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...Array(9).keys()].map(bead)), 60, 0.055, 10), "#93a2c4");
+  const beads = [...Array(9).keys()].map((i) => at(solid(new THREE.SphereGeometry([2, 5, 7].includes(i) ? 0.27 : 0.2, 28, 20), [2, 5, 7].includes(i) ? STAMP : INK), ...bead(i).toArray()));
+  const brain = [thread, ...beads, at(plate("Tax rules", 1.75), -1.75, 0.31, -0.75), at(plate("Calculator", 1.85), 0.45, 0.31, -0.75)];
+  const access = [at(plate("Prisma 8", 2.6, 0.8, 1.1, INK, PAPER), -1.45, 0.4, 0.1), at(plate("Saved progress", 2.5, 0.8, 1.1), 1.55, 0.4, 0.1)];
+  const drums = [...Array(6).keys()].map((i) => at(group(...[0, 1, 2].map((n) => at(tube(0.5, 0.5, 0.24, i === 5 ? STAMP : INK, 48), 0, 0.14 + n * 0.3, 0)), ...[0, 1].map((n) => at(tube(0.47, 0.47, 0.06, "#c9d6e6", 48), 0, 0.29 + n * 0.3, 0))), -2.2 + (i % 3) * 2.2, 0, -0.85 + Math.floor(i / 3) * 1.65));
+  const LAYERS = [
+    [drums, "Database", "Neon Postgres"], [access, "Data access", "typed queries, saved steps"], [brain, "The agent", "LangGraph, 3 stops for you"],
+    [checks, "Safety checks", "sign-in, hidden details"], [pages, "Pages", "Next.js and React"],
+  ].map(([things, title, text], i) => {
+    const slab = box(W, 0.24, D, i === 2 ? "#e6dcf1" : PAPER, 0.07);
+    slab.castShadow = i === 0; // so that each layer gets its own light
+    const layer = group(at(slab, 0, -0.12, 0), ...things);
+    const tag = caption(4.6, 1.15, (ctx, _, w) => { write(ctx, title, w, 46, { size: 45, weight: 750, align: "right" }); write(ctx, text, w, 86, { size: 32, weight: 500, color: SOFT, align: "right" }); });
+    scene.add(layer, tag);
+    return { layer, tag };
+  });
+  const groq = at(group(box(2, 1.25, 1.3, "#ffffff", 0.16), at(caption(2, 1.1, (ctx, _, w) => { write(ctx, "Groq", w / 2, 52, { size: 46, weight: 750, align: "center" }); write(ctx, "language model", w / 2, 86, { size: 25, weight: 550, color: SOFT, align: "center" }); }), 0, 0, 0.67)), 6.05, 0, -0.4);
+  const wire = tube(0.05, 0.05, 1.85, "#93a2c4", 12);
+  wire.rotation.z = Math.PI / 2;
+  const ask = box(0.3, 0.3, 0.3, "#f5dc4e", 0.05), reply = box(0.3, 0.3, 0.3, NEW, 0.05);
+  const parcel = box(0.42, 0.42, 0.42, "#f5dc4e", 0.07);
+  scene.add(groq, wire, ask, reply, parcel);
+  const shade = caption(13, 9, (ctx, _, w, h) => {
+    const soft = ctx.createRadialGradient(w / 2, h / 2, 60, w / 2, h / 2, h / 2);
+    [0, 0.45, 1].forEach((stop, i) => soft.addColorStop(stop, `rgba(27, 42, 92, ${[0.3, 0.2, 0][i]})`));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = soft;
+    ctx.fillRect(0, 0, w, h);
+  }, 1);
+  shade.rotation.x = -Math.PI / 2;
+  shade.renderOrder = 0;
+  scene.add(at(shade, 0.4, -0.35, 0.2));
+  const GAPS = 2.35;
+  const lift = W / 2 + 0.42;
+  scene.add(...[-0.32, 0.32].map((z) => at(tube(0.035, 0.035, 11.2, "#93a2c4", 12), lift, 5.6, D / 2 - 0.6 + z)));
+  function update(t) {
+    const apart = go(t, 0.2, 1.4) * (1 - go(t, 9.9, 10.9));
+    const height = (i) => 0.24 + i * mix(1.42, GAPS, apart);
+    LAYERS.forEach(({ layer, tag }, i) => {
+      layer.position.y = height(i);
+      tag.position.set(-W / 2 - 2.75, layer.position.y + 0.35, D / 2 - 0.4);
+      tag.quaternion.copy(camera.quaternion);
+    });
+    // Down to be stored, back up to be read, out to the model without your name, and on to the page.
+    const stops = [[1.5, 5.4], [2.3, 0], [3.2, 0], [4.0, 2], [6.9, 2], [8.2, 4], [9.2, 4.9]];
+    let k = 0;
+    while (k < stops.length - 2 && t >= stops[k + 1][0]) k++;
+    const level = mix(stops[k][1], stops[k + 1][1], go(t, stops[k][0], stops[k + 1][0]));
+    parcel.position.set(lift, height(0) + (height(1) - height(0)) * level + 0.24, D / 2 - 0.6);
+    parcel.scale.setScalar(Math.max(0.001, go(t, 1.4, 1.7) * (1 - go(t, 9.0, 9.4))));
+    parcel.material.color.set(t > 6.6 ? STAMP : "#f5dc4e");
+    parcel.rotation.y = level * 1.6;
+    const y = height(2) + 0.62;
+    groq.position.y = y;
+    wire.position.set(W / 2 + 0.85, y, -0.4);
+    const out = span(t, 4.2, 5.0), back = span(t, 5.7, 6.5);
+    ask.visible = out > 0 && out < 1;
+    reply.visible = back > 0 && back < 1;
+    ask.position.set(mix(W / 2 - 0.3, W / 2 + 1.9, ease(out)), y, -0.4);
+    reply.position.set(mix(W / 2 + 1.9, W / 2 - 0.3, ease(back)), y, -0.4);
+    groq.children[0].material.color.set(t > 5.0 && t < 5.7 ? MARKER : PAPER);
+    beads.forEach((b, i) => b.scale.setScalar(1 + 0.45 * Math.sin(span(t, 6.6 + i * 0.12, 7.0 + i * 0.12) * Math.PI)));
+  }
+  return { scene, camera, target, update, length: LENGTH, reach: 11, floor: null };
+}
+
+/* ---------- Scene 5: what each side can read ---------- */
+function privacy() {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(20, 1, 1, 60);
+  camera.position.set(-2.4, 5.4, 22.1);
+  const target = new THREE.Vector3(0, 2.3, 0);
+  const LENGTH = 7, STEP = 5, GATES = [-2.5, 2.5];
+  const rows = [["Name", "Asha Example"], ["PAN", "ABCPE1234F"], ["Salary", "₹14,50,000"], ["TDS", "₹86,200"]];
+  const noise = ["7f1c 9ae0 42", "c83d 05b7 e1", "a94e 6d20 fb", "18c5 e37a 90", "5be2 0f94 d6"];
+  const views = [
+    (ctx) => { noise.forEach((n, i) => write(ctx, n, 20, 52 + i * 54, { size: 38, weight: 550, color: "#7d8bb0" })); },
+    (ctx, W) => { title(ctx, W); rows.forEach(([k, v], i) => { line(ctx, k, i); write(ctx, v, 292, 122 + i * 50, { size: 29, weight: 700, align: "right" }); }); },
+    (ctx, W) => { title(ctx, W); rows.forEach(([k, v], i) => { if (i > 1) { ctx.fillStyle = MARKER; ctx.fillRect(134, 96 + i * 50, 164, 36); } line(ctx, k, i); if (i > 1) write(ctx, v, 292, 122 + i * 50, { size: 29, weight: 700, align: "right" }); else { ctx.fillStyle = "#0e1738"; ctx.fillRect(108, 97 + i * 50, 188, 33); } }); },
+  ];
+  const title = (ctx, W) => { write(ctx, "Form 16", 20, 48, { size: 36, weight: 750 }); rule(ctx, 66, W, INK, 2.4, 16); };
+  const line = (ctx, k, i) => write(ctx, k, 20, 122 + i * 50, { size: 27, weight: 500, color: SOFT });
+  const cut = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), GATES[0]), new THREE.Plane(new THREE.Vector3(1, 0, 0), -GATES[0]), new THREE.Plane(new THREE.Vector3(-1, 0, 0), GATES[1]), new THREE.Plane(new THREE.Vector3(1, 0, 0), -GATES[1])];
+  const zones = [[cut[0]], [cut[1], cut[2]], [cut[3]]];
+  const pages = [...Array(4).keys()].map(() => {
+    const page = group(...views.map((draw, i) => {
+      const s = sheet(3.1, 2.95, (ctx, _, W) => draw(ctx, W));
+      s.material.forEach((m) => { m.clippingPlanes = zones[i]; m.clipShadows = true; });
+      return s;
+    }), at(box(0.5, 0.95, 0.12, "#93a2c4", 0.04), 0, -1.9, 0));
+    scene.add(page);
+    return page;
+  });
+  scene.add(at(box(22, 0.1, 0.3, "#93a2c4", 0.03), 0, 0.12, 0));
+  for (const x of GATES) scene.add(at(box(0.17, 4.7, 0.3, INK, 0.05), x, 2.35, -1.05), at(box(0.17, 4.7, 0.3, INK, 0.05), x, 2.35, 1.05), at(box(0.17, 0.3, 2.4, INK, 0.05), x, 4.6, 0));
+  [["Unlock", 1.5], ["Hide who you are", 2.9]].forEach(([text, w], i) => { const name = at(sheet(w, 0.6, (ctx, _, W, H) => { ctx.fillStyle = STAMP; ctx.fillRect(0, 0, W, H); write(ctx, text, W / 2, 41, { size: 34, weight: 700, color: PAPER, align: "center" }); }, { thick: 0.1 }), GATES[i], 4.95, 1.32); name.castShadow = false; scene.add(name); });
+  const glow = (x) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 4.3), new THREE.MeshBasicMaterial({ color: STAMP, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })); m.rotation.y = Math.PI / 2; return at(m, x, 2.25, 0); };
+  scene.add(...GATES.map(glow));
+  [["Database", "Documents stay encrypted", -STEP], ["TaxAI", "Readable only while it works", 0], ["Language model", "Figures, but no name or PAN", STEP]].forEach(([name, text, x], i) => {
+    const plate = sheet(4.1, 0.98, (ctx, _, W, H) => { if (i === 1) { ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H); } write(ctx, name, W / 2, 43, { size: 38, weight: 750, align: "center", color: i === 1 ? PAPER : INK }); write(ctx, text, W / 2, 79, { size: 28, weight: 550, align: "center", color: i === 1 ? "#dfe7ef" : SOFT, width: "semi-condensed" }); });
+    plate.rotation.x = -0.5;
+    scene.add(at(plate, x, 0.42, 2.1));
+  });
+  function update(t) {
+    pages.forEach((page, i) => {
+      const x = ((i + t / LENGTH) % 4) * STEP - 9.4;
+      page.position.set(x, 2.55 + Math.sin((x / STEP) * TAU) * 0.03, 0);
+    });
+  }
+  return { scene, camera, target, update, length: LENGTH };
+}
+
+/* ---------- Stage ---------- */
+const SCENES = {
+  hero: { title: "The form that waits for you", size: [1280, 720], build: hero },
+  stops: { title: "Nine steps, three stops", size: [1280, 880], build: stops },
+  regimes: { title: "Old regime or new?", size: [1280, 860], build: regimes },
+  inside: { title: "What's inside", size: [1280, 900], build: inside },
+  privacy: { title: "Who can read what", size: [1280, 600], build: privacy },
+};
+const main = document.querySelector("main"), nav = document.querySelector("nav");
+const filming = new URLSearchParams(location.search).has("film");
+const renderer = new THREE.WebGLRenderer({ antialias: !filming, preserveDrawingBuffer: filming });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.setClearColor(DESK);
+renderer.localClippingEnabled = true;
+main.append(renderer.domElement);
+
+const halton = (i, base) => { let f = 1, r = 0; for (; i > 0; i = Math.floor(i / base)) r += (f /= base) * (i % base); return r; };
+const built = {};
+function open(id) {
+  if (built[id]) return built[id];
+  const made = SCENES[id].build();
+  const reach = made.reach ?? 9;
+  const sun = (power, map, blur) => {
+    const light = new THREE.DirectionalLight("#ffffff", power);
+    light.castShadow = true;
+    light.shadow.mapSize.set(map, map);
+    light.shadow.radius = blur;
+    Object.assign(light.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 60 });
+    light.shadow.bias = -0.0004;
+    light.shadow.normalBias = 30 / map;
+    made.scene.add(light, light.target);
+    light.target.position.copy(made.target);
+    return light;
+  };
+  made.key = sun(1.7, 1536, 5);
+  made.sky = sun(0.75, 512, 11);
+  made.sky.shadow.normalBias = 0.16; // keeps the coarse, blurry shadow map from marking its own objects
+  made.scene.add(new THREE.HemisphereLight("#ffffff", DESK, 1.5));
+  if (made.floor === null) return (built[id] = made);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ color: INK, opacity: 0.3 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = made.floor ?? 0;
+  floor.receiveShadow = true;
+  made.scene.add(floor);
+  return (built[id] = made);
+}
+/** One sample of the picture. Averaging several, each with its lights moved a little, gives soft shadows. */
+function sample(made, w, h, i, n) {
+  const { camera, key, sky, target } = made;
+  const u = halton(i + 1, 2), v = halton(i + 1, 3), turn = v * TAU, tilt = Math.sqrt(u);
+  key.position.set(-6 + (u - 0.5) * 2, 11 + (v - 0.5) * 1.6, 11 + (halton(i + 1, 5) - 0.5) * 2).add(target);
+  sky.position.set(3 + Math.cos(turn) * tilt * 9, 18, 3 + Math.sin(turn) * tilt * 9).add(target);
+  if (n > 1) camera.setViewOffset(w, h, halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5, w, h);
+  renderer.render(made.scene, camera);
+}
+function frame(id, t, n) {
+  const [w, h] = SCENES[id].size, made = open(id), { camera } = made;
+  renderer.setPixelRatio(1);
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  made.move?.(t);
+  camera.lookAt(made.target);
+  camera.updateProjectionMatrix();
+  made.update(t);
+  const gl = renderer.getContext(), pixels = new Uint8Array(w * h * 4), sum = new Uint16Array(w * h * 3), out = new Uint8Array(w * h * 3);
+  for (let i = 0; i < n; i++) {
+    sample(made, w, h, i, n);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    for (let p = 0, q = 0; p < pixels.length; p += 4, q += 3) { sum[q] += pixels[p]; sum[q + 1] += pixels[p + 1]; sum[q + 2] += pixels[p + 2]; }
+  }
+  for (let y = 0; y < h; y++) for (let x = 0, q = (h - 1 - y) * w * 3, o = y * w * 3; x < w * 3; x++) out[o + x] = sum[q + x] / n;
+  let text = "";
+  for (let i = 0; i < out.length; i += 32768) text += String.fromCharCode.apply(null, out.subarray(i, i + 32768));
+  return btoa(text);
+}
+
+await Promise.all(["500", "650", "750"].map((w) => document.fonts.load(`${w} 40px "Anek Latin Variable"`, "₹Tax")));
+if (filming) window.film = { frame, SCENES, open };
+else {
+  let id, controls, began, held;
+  const show = (next) => {
+    id = next;
+    began = performance.now();
+    controls?.dispose();
+    held = false;
+    const { camera, target, move } = open(id);
+    move?.(0);
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.copy(target);
+    controls.maxPolarAngle = 1.5;
+    controls.addEventListener("start", () => (held = true));
+    nav.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.value === id));
+  };
+  for (const [key, { title }] of Object.entries(SCENES)) {
+    const button = Object.assign(document.createElement("button"), { value: key, textContent: title, onclick: () => show(key) });
+    nav.append(button);
+  }
+  show(Object.keys(SCENES)[0]);
+  renderer.setAnimationLoop((now) => {
+    const made = open(id), { camera } = made, [w, h] = SCENES[id].size, t = ((now - began) / 1000) % made.length;
+    const { clientWidth: wide, clientHeight: high } = main;
+    renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+    renderer.setSize(wide, high);
+    camera.aspect = wide / high;
+    camera.zoom = Math.min(1, wide / high / (w / h));
+    camera.updateProjectionMatrix();
+    if (!held) made.move?.(t);
+    controls.update();
+    made.update(t);
+    sample(made, wide, high, 3, 1);
+  });
+}
+</script>
+</html>

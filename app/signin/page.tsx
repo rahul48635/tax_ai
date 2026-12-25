@@ -1,22 +1,17 @@
-import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
-import SignInForm from "@/components/Signinform";
+import { Header } from "@/components/Header";
+import { AuthForm } from "@/components/AuthForm";
+import { currentUserId, googleEnabled } from "@/lib/auth";
 
-async function getUser() {
-  const session = await getServerSession();
-  return session;
-}
-
-export default async function SignInPage() {
-  const session = await getUser();
-  if (session) redirect("/");
-
+export default async function SignInPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  if (await currentUserId()) redirect("/filing");
+  const params = await searchParams;
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-100 px-6 py-10 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <Suspense>
-        <SignInForm />
-      </Suspense>
-    </main>
+    <>
+      <Header />
+      <main className="mx-auto max-w-md px-5 py-10">
+        <AuthForm google={googleEnabled()} startNew={params.new === "1"} failed={Boolean(params.error)} />
+      </main>
+    </>
   );
 }
