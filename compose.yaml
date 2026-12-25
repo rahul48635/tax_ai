@@ -20,7 +20,9 @@ services:
       args:
         NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-} # from .env, and built into the pages
     command: node --env-file=.env server.js
-    environment: *connections
+    environment:
+      <<: *connections
+      SMTP_URL: ${SMTP_URL:-smtp://mail:1025} # the inbox below, unless .env names a real mail server
     ports:
       - 127.0.0.1:3000:3000
     volumes:
@@ -32,6 +34,8 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+      mail:
+        condition: service_started
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/openapi').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 10s
@@ -81,11 +85,19 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # Catches the app's email instead of sending it. Read it at http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.35
+    ports:
+      - 127.0.0.1:8025:8025
+    networks: [web, data]
+    restart: unless-stopped
+
 volumes:
   db-data:
   redis-data:
 
 networks:
-  web: # the app, reachable at localhost:3000
+  web: # the app and its inbox, reachable at localhost:3000 and localhost:8025
   data: # the database and Redis: no way in from outside, and no way out
     internal: true

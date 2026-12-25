@@ -136,7 +136,8 @@ flowchart LR
 | Rule notes and search (RAG) | `lib/rag/` |
 | Practice portal | `lib/portal.ts` |
 | API docs, written from the routes' own checks | `lib/openapi.ts` |
-| Limits on sign-ins, sign-ups and questions, in Redis when it's set up | `lib/ratelimit.ts`, `lib/redis.ts` |
+| Sign-in, emailed password links and email | `lib/auth.ts`, `lib/password.ts`, `lib/mail.ts` |
+| Limits on sign-ins, emailed links and questions, in Redis when it's set up | `lib/ratelimit.ts`, `lib/redis.ts` |
 | Docker setup, with Postgres and Redis | `compose.yaml`, `Dockerfile` |
 | Error reports, without personal data | `lib/reports.ts` |
 | Tables, with Prisma 8 | `src/prisma/contract.prisma`, `lib/db.ts` |
@@ -208,6 +209,8 @@ This needs only Docker Desktop: no Node.js and no Neon account.
 1. Copy `env.example` to `.env`. Add your `GROQ_API_KEY`, or set `DEMO_READER=true` to try the samples without one.
 2. `docker compose up --build`, then open http://localhost:3000
 
+Its email goes to an inbox of its own at http://localhost:8025, so the link to create an account is there.
+
 ```mermaid
 flowchart LR
     you([Your browser]) -->|localhost:3000| app
@@ -239,10 +242,19 @@ sent each minute.
 **Dates.** Setup adds `DEMO_FILING_DATE=2026-07-15`, because the old regime can only be chosen in a return filed by 31
 July 2026. Leave it empty (`DEMO_FILING_DATE=`) to apply the rules for today's date.
 
+**Email.** Creating an account and replacing a forgotten password both start with an emailed link. `npm run dev` prints
+the email in the terminal until you set `SMTP_URL`, for example `smtps://you%40gmail.com:app-password@smtp.gmail.com` with
+a Gmail app password. A production server needs `SMTP_URL`, and `NEXTAUTH_URL` with its real address, or nobody can sign
+up with a password. A link works once, for one hour. Accounts made before links existed never proved their address: they
+do so the first time they use a link or Google.
+
+**Deleting an account.** "Your details" has a button for it. It removes the account and everything saved about it,
+including the agent's progress in the `taxai_agent` tables.
+
 **Google sign-in.** Add `http://localhost:3000/api/auth/callback/google` to the authorised redirect URIs of your OAuth
 client in Google Cloud.
 
-**Redis.** This is optional. Set `REDIS_URL` to keep one count of sign-ins, sign-ups and questions for every server, for
+**Redis.** This is optional. Set `REDIS_URL` to keep one count of sign-ins, emailed links and questions for every server, for
 example with a database from Upstash and its `rediss://` address. Docker Compose brings its own. If it isn't set, or can't
 be reached, each server counts by itself. The keys are hashed, so no email address is stored there.
 

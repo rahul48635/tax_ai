@@ -65,9 +65,11 @@ jobs:
       - run: docker compose up --build --detach
       - name: Open a page
         run: curl --fail --silent --show-error --output /dev/null --retry 20 --retry-delay 3 --retry-all-errors http://localhost:3000/signin
-      - name: Create an account, which needs the database and Redis
+      - name: Create an account from the emailed link, which needs the database, Redis and email
         run: |
-          curl --fail-with-body --silent --show-error http://localhost:3000/api/register \
-            --header "Content-Type: application/json" --data '{"email":"check@example.com","password":"a long password"}'
+          send() { curl --fail-with-body --silent --show-error http://localhost:3000/api/password --header "Content-Type: application/json" "$@"; }
+          send --data '{"email":"check@example.com"}'
+          token=$(curl --fail --silent --show-error http://localhost:8025/api/v1/message/latest | jq --raw-output .Text | grep --only-matching '#[A-Za-z0-9_-]*' | tr --delete '#')
+          send --request PUT --data "{\"token\":\"$token\",\"password\":\"a long password\"}"
       - if: failure()
         run: docker compose logs

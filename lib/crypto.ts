@@ -59,5 +59,8 @@ export async function checkPassword(password: string, stored: string | null) {
   return timingSafeEqual(actual, expected) && stored !== null;
 }
 
+/** Changes with the password. Sign-ins and emailed links carry it, so a new password ends the old ones. */
+export const signInStamp = (user: { id: string; passwordHash: string | null }) => fingerprint([user.id, user.passwordHash]);
+
 export const fingerprint = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
