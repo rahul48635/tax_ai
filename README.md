@@ -136,6 +136,7 @@ flowchart LR
 | Rule notes and search (RAG) | `lib/rag/` |
 | Practice portal | `lib/portal.ts` |
 | API docs, written from the routes' own checks | `lib/openapi.ts` |
+| Limits on sign-ins, sign-ups and questions, in Redis when it's set up | `lib/ratelimit.ts`, `lib/redis.ts` |
 | Tables, with Prisma 8 | `src/prisma/contract.prisma`, `lib/db.ts` |
 
 The tables:
@@ -203,6 +204,10 @@ July 2026. Leave it empty (`DEMO_FILING_DATE=`) to apply the rules for today's d
 
 **Google sign-in.** Add `http://localhost:3000/api/auth/callback/google` to the authorised redirect URIs of your OAuth
 client in Google Cloud.
+
+**Redis.** This is optional. Set `REDIS_URL` to keep one count of sign-ins, sign-ups and questions for every server, for
+example with a database from Upstash and its `rediss://` address. Without it, or while it can't be reached, each server
+counts by itself. The keys are hashed, so no email address is stored there.
 
 ### See the API
 

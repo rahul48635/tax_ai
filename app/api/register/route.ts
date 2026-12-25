@@ -6,7 +6,7 @@ import { allow } from "@/lib/ratelimit";
 
 export async function POST(req: Request) {
   try {
-    if (!allow("register", 30, 60_000)) throw new UserError("Too many sign-ups right now. Wait a minute.", 429);
+    if (!(await allow("register", 30, 60_000))) throw new UserError("Too many sign-ups right now. Wait a minute.", 429);
     const input = RegisterInput.safeParse(await req.json().catch(() => null));
     if (!input.success) throw new UserError(input.error.issues[0].message);
     const passwordHash = await hashPassword(input.data.password);
