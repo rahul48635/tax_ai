@@ -1,26 +1,77 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * A dark room where paper is the only thing that is lit.
+ * Yellow marks what is waiting for you. Violet marks what you have approved.
+ */
+@theme {
+  --color-dim: #a7acbb;
+  --color-line: rgb(255 255 255 / 0.16);
+  --color-raised: rgb(255 255 255 / 0.055);
+  --color-marker: #ffe45c;
+  --color-violet: #bb98f8;
+  --color-good: #62d8a0;
+  --color-bad: #ff939b;
+  /* On paper */
+  --color-ink: #1b2a5c;
+  --color-soft: #4f5d86;
+  --color-rule: #b7c5d8;
+  --color-stamp: #6a2fa0;
+  --font-sans: "Anek Latin Variable", system-ui, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+html { color-scheme: dark; scroll-padding-top: 6rem; }
+body { background: #000; color: #fff; font-size: 1.0625rem; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-stretch: 110%; text-wrap: balance; }
+h1 { font-size: clamp(2rem, 4vw, 2.75rem); line-height: 1.08; font-weight: 640; letter-spacing: -0.02em; }
+h2 { font-size: 1.5rem; line-height: 1.2; font-weight: 620; letter-spacing: -0.012em; }
+h3 { font-size: 1.15rem; line-height: 1.3; font-weight: 620; }
+:focus-visible { outline: 3px solid var(--color-marker); outline-offset: 3px; }
+::selection { background: var(--color-marker); color: #000; }
+
+@layer components {
+  .btn { display: inline-flex; min-height: 2.9rem; align-items: center; justify-content: center; gap: .6rem; padding: .5rem 1.35rem; border-radius: 8px; background: var(--color-marker); color: #000; font-weight: 640; cursor: pointer; transition: background-color .15s, transform .15s; }
+  .btn:hover { background: #fff1a0; }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { background: rgb(255 255 255 / .14); color: rgb(255 255 255 / .62); cursor: not-allowed; transform: none; }
+  .btn-quiet { background: transparent; color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .34); }
+  .btn-quiet:hover { background: var(--color-raised); }
+  .btn-quiet:disabled { background: transparent; box-shadow: inset 0 0 0 1px var(--color-line); }
+  .link { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgb(255 255 255 / .45); cursor: pointer; }
+  .link:hover { text-decoration-color: currentColor; }
+  .field { width: 100%; min-height: 2.9rem; padding: .5rem .85rem; background: var(--color-raised); border: 1px solid rgb(255 255 255 / .34); border-radius: 8px; color: #fff; }
+  .field::placeholder { color: rgb(255 255 255 / .5); }
+  .field option { background: #16171c; }
+  .panel { background: var(--color-raised); border: 1px solid var(--color-line); border-radius: 16px; }
+  .notice { padding: .85rem 1.1rem; border-left: 3px solid #fff; background: var(--color-raised); }
+  .notice-bad { border-color: var(--color-bad); color: var(--color-bad); }
+
+  .slider { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 22px; background: linear-gradient(to right, #fff var(--filled), rgb(255 255 255 / .22) var(--filled)) center / 100% 4px no-repeat; border-radius: 99px; cursor: pointer; }
+  .slider::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 5px #000; }
+  .slider::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 99px; background: #fff; box-shadow: 0 0 0 5px #000; }
+
+  /* Paper is lit: white, square, with a little light spilling off it. */
+  .paper { background: #fff; color: var(--color-ink); border-radius: 2px; box-shadow: 0 0 70px rgb(255 255 255 / .1); }
+  .paper :focus-visible { outline-color: var(--color-stamp); }
+  .marked { background: var(--color-marker); }
+  .torn { mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; }
+
+  /* An approval lands on the form like a rubber stamp. */
+  .stamp { display: inline-block; padding: .2rem .7rem .1rem; border: 3px solid currentColor; border-radius: 5px; color: var(--color-stamp); font-weight: 750; font-size: 1.05rem; line-height: 1.25; transform: rotate(-4deg); text-align: center; }
+  .stamp small { display: block; font-size: .8rem; font-weight: 550; }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  .stamp { animation: land .3s cubic-bezier(.3, 1.4, .6, 1) both; }
+  @keyframes land { from { transform: rotate(-10deg) scale(1.7); opacity: 0; } }
+  /* The next step moves in when the last one is finished. */
+  .arrive { animation: arrive .4s cubic-bezier(.2, .8, .3, 1) both; }
+  @keyframes arrive { from { transform: translateX(28px); opacity: 0; } }
+  /* A receipt comes out of the slot in short pulls. */
+  .print { animation: print 1.5s steps(11) both; }
+  @keyframes print { from { transform: translateY(-100%); } }
+  /* A beam that travels down a page while it is being read. */
+  .beam { animation: beam 2.2s ease-in-out infinite alternate; }
+  @keyframes beam { from { top: 4%; } to { top: 92%; } }
 }
